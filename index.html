@@ -886,6 +886,9 @@
       return { role: 'paladin', name: '皇家圣骑士', icon: '🛡️', maxHp: 340, dmg: 26, range: 34, cooldown: 0.95, speed: 72 };
     }
 
+    // 圣骑士巡逻区域上边界：只在地图下半区活动，不追到魔物传送门（家门口）
+    const HERO_PATROL_MIN_Y = 480;
+
     // ==================== 5. 关卡初始化与刷怪队列 ====================
     function initGame() {
       const mapCfg = getMapConfig();
@@ -1409,9 +1412,18 @@
             h.tx = 355;
             h.ty = 775;
           } else if (state.enemies.length > 0) {
-            const frontEnemy = [...state.enemies].sort((a, b) => (b.segIndex + b.segT) - (a.segIndex + a.segT))[0];
-            h.tx = frontEnemy.x;
-            h.ty = frontEnemy.y;
+            // 圣骑士只追击已进入巡逻区域（地图下半区）的魔物，其余时间守在城墙后
+            const candidates = h.role === 'paladin'
+              ? state.enemies.filter(e => e.y >= HERO_PATROL_MIN_Y)
+              : state.enemies;
+            if (candidates.length > 0) {
+              const frontEnemy = [...candidates].sort((a, b) => (b.segIndex + b.segT) - (a.segIndex + a.segT))[0];
+              h.tx = frontEnemy.x;
+              h.ty = frontEnemy.y;
+            } else {
+              h.tx = 275;
+              h.ty = 635;
+            }
           } else {
             h.tx = 275;
             h.ty = 635;
@@ -1426,6 +1438,8 @@
             h.x += Math.cos(ang) * h.speed * dt;
             h.y += Math.sin(ang) * h.speed * dt;
           }
+          // 圣骑士不越过巡逻区域上边界
+          if (h.role === 'paladin' && h.y < HERO_PATROL_MIN_Y) h.y = HERO_PATROL_MIN_Y;
 
           // 必须真正回到主城堡休整点(<24px)才开始缓慢回血；跑路途中不回血
           const atCastleRest = Math.hypot(h.x - 355, h.y - 775) <= 24;
