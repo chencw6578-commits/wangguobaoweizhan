@@ -992,6 +992,8 @@
       const paths = mapCfg.paths;
       const list = [];
       const scale = 1 + (waveNum - 1) * 0.24 + (waveNum > 12 ? (waveNum - 12) * 0.18 : 0);
+      // 魔物整体血量倍率（调大更耐打，调小更容易击杀）
+      const hpMult = 1.6;
 
       // 放慢后的魔物移速配置，留足观察与战术反应空间
       const gobCount = 4 + Math.floor(waveNum * 1.1);
@@ -999,7 +1001,7 @@
         list.push({
           type: 'goblin',
           name: '绿哥布林',
-          hp: Math.round(52 * scale),
+          hp: Math.round(52 * scale * hpMult),
           speed: 34 + Math.min(10, waveNum * 0.6),
           reward: 10,
           radius: 11,
@@ -1014,7 +1016,7 @@
           list.push({
             type: 'slime',
             name: '分裂史莱姆',
-            hp: Math.round(78 * scale),
+            hp: Math.round(78 * scale * hpMult),
             speed: 26 + Math.min(7, waveNum * 0.4),
             reward: 13,
             radius: 13,
@@ -1030,7 +1032,7 @@
           list.push({
             type: 'orc',
             name: '重装拆塔兽人',
-            hp: Math.round(165 * scale),
+            hp: Math.round(165 * scale * hpMult),
             speed: 22 + Math.min(6, waveNum * 0.35),
             reward: 18,
             radius: 15,
@@ -1046,7 +1048,7 @@
           list.push({
             type: 'demon',
             name: '红角恶魔',
-            hp: Math.round(145 * scale),
+            hp: Math.round(145 * scale * hpMult),
             speed: 31 + Math.min(8, waveNum * 0.45),
             reward: 20,
             radius: 14,
@@ -1061,7 +1063,7 @@
         list.push({
           type: 'boss',
           name: '兽人酋长 BOSS',
-          hp: Math.round(980 * scale),
+          hp: Math.round(980 * scale * hpMult),
           speed: 17,
           reward: 95,
           radius: 22,
