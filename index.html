@@ -888,6 +888,8 @@
 
     // 圣骑士巡逻区域上边界：只在地图下半区活动，不追到魔物传送门（家门口）
     const HERO_PATROL_MIN_Y = 480;
+    // 圣骑士非战斗时的巡逻路线：沿城墙前线来回走动
+    const HERO_PATROL_POINTS = [{ x: 150, y: 635 }, { x: 390, y: 635 }];
 
     // ==================== 5. 关卡初始化与刷怪队列 ====================
     function initGame() {
@@ -1408,11 +1410,12 @@
             addFloatingText(h.x, h.y - 28, '🛡️ 英雄重伤(<10%)撤回城堡休整', '#4fc3f7');
           }
 
+          let patrolling = false;
           if (h.retreating) {
             h.tx = 355;
             h.ty = 775;
-          } else if (state.enemies.length > 0) {
-            // 圣骑士只追击已进入巡逻区域（地图下半区）的魔物，其余时间守在城墙后
+          } else {
+            // 圣骑士只追击已进入巡逻区域（地图下半区）的魔物
             const candidates = h.role === 'paladin'
               ? state.enemies.filter(e => e.y >= HERO_PATROL_MIN_Y)
               : state.enemies;
@@ -1420,19 +1423,30 @@
               const frontEnemy = [...candidates].sort((a, b) => (b.segIndex + b.segT) - (a.segIndex + a.segT))[0];
               h.tx = frontEnemy.x;
               h.ty = frontEnemy.y;
+              h.patrolPause = 0;
+            } else if (h.role === 'paladin') {
+              // 非战斗：沿城墙前线来回巡逻，到端点稍作停留后折返
+              const target = HERO_PATROL_POINTS[h.patrolIndex || 0];
+              h.tx = target.x;
+              h.ty = target.y;
+              patrolling = true;
+              if (Math.hypot(h.x - target.x, h.y - target.y) <= 6) {
+                h.patrolPause = (h.patrolPause || 0) + dt;
+                if (h.patrolPause >= 1) {
+                  h.patrolPause = 0;
+                  h.patrolIndex = ((h.patrolIndex || 0) + 1) % HERO_PATROL_POINTS.length;
+                }
+              }
             } else {
               h.tx = 275;
               h.ty = 635;
             }
-          } else {
-            h.tx = 275;
-            h.ty = 635;
           }
 
           const dx = h.tx - h.x;
           const dy = h.ty - h.y;
           const dist = Math.hypot(dx, dy);
-          const stopDist = h.retreating ? 10 : (h.role === 'paladin' ? 22 : 85);
+          const stopDist = h.retreating ? 10 : (patrolling ? 2 : (h.role === 'paladin' ? 22 : 85));
           if (dist > stopDist) {
             const ang = Math.atan2(dy, dx);
             h.x += Math.cos(ang) * h.speed * dt;
