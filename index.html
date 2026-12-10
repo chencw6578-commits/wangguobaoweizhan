@@ -2468,7 +2468,7 @@
       const moved = Math.hypot(e.x - (e.lastDrawX ?? e.x), e.y - (e.lastDrawY ?? e.y));
       e.lastDrawX = e.x;
       e.lastDrawY = e.y;
-      e.walkPhase = (e.walkPhase || 0) + moved * 0.19;
+      e.walkPhase = (e.walkPhase || 0) + moved * 0.27;
       const phase = e.walkPhase;
 
       // 行走/站立权重平滑过渡：起步、停步、被拦停时不会瞬间定格在迈步姿势
