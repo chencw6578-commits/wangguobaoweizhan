@@ -1026,71 +1026,54 @@
       const scale = 1 + (waveNum - 1) * 0.24 + (waveNum > 12 ? (waveNum - 12) * 0.18 : 0);
       // 魔物整体血量倍率（调大更耐打，调小更容易击杀）
       const hpMult = 1.6;
+      // 每波攻击成长：拆塔伤害逐波提高
+      const dmgScale = 1 + (waveNum - 1) * 0.1;
 
-      // 放慢后的魔物移速配置，留足观察与战术反应空间
-      const gobCount = 4 + Math.floor(waveNum * 1.1);
-      for (let i = 0; i < gobCount; i++) {
-        list.push({
-          type: 'goblin',
-          name: '绿哥布林',
-          hp: Math.round(52 * scale * hpMult),
-          speed: 34 + Math.min(10, waveNum * 0.6),
-          reward: 10,
-          radius: 11,
-          siegeDmg: 7,
-          magicRes: 0
-        });
-      }
+      // 兵种基础属性（speedGrow/speedMax：移速随波次成长及其上限）
+      const unitDefs = {
+        goblin: { name: '绿哥布林', hp: 52, speed: 34, speedGrow: 0.6, speedMax: 10, reward: 10, radius: 11, siegeDmg: 7, magicRes: 0 },
+        slime: { name: '分裂史莱姆', hp: 78, speed: 26, speedGrow: 0.4, speedMax: 7, reward: 13, radius: 13, siegeDmg: 8, magicRes: 0.1 },
+        orc: { name: '重装拆塔兽人', hp: 165, speed: 22, speedGrow: 0.35, speedMax: 6, reward: 18, radius: 15, siegeDmg: 22, magicRes: 0.1 },
+        demon: { name: '红角恶魔', hp: 145, speed: 31, speedGrow: 0.45, speedMax: 8, reward: 20, radius: 14, siegeDmg: 18, magicRes: 0.45 }
+      };
+      // 出场权重与解锁波次：越强的兵种越晚登场
+      const roster = [
+        { type: 'goblin', weight: 1, minWave: 1 },
+        { type: 'slime', weight: 0.7, minWave: 2 },
+        { type: 'orc', weight: 0.5, minWave: 3 },
+        { type: 'demon', weight: 0.35, minWave: 5 }
+      ];
 
-      if (waveNum >= 2) {
-        const slimeCount = 2 + Math.floor(waveNum * 0.7);
-        for (let i = 0; i < slimeCount; i++) {
+      // 每波总数：每波固定多 4 只（不含 BOSS），再按权重分配到已解锁兵种
+      const totalCount = 2 + waveNum * 4;
+      const unlocked = roster.filter(r => waveNum >= r.minWave);
+      const weightSum = unlocked.reduce((s, r) => s + r.weight, 0);
+      const counts = {};
+      let used = 0;
+      unlocked.forEach(r => {
+        const n = Math.max(1, Math.round(totalCount * r.weight / weightSum));
+        counts[r.type] = n;
+        used += n;
+      });
+      counts[unlocked[0].type] += totalCount - used; // 取整差额补给哥布林
+
+      unlocked.forEach(r => {
+        const def = unitDefs[r.type];
+        for (let i = 0; i < counts[r.type]; i++) {
           list.push({
-            type: 'slime',
-            name: '分裂史莱姆',
-            hp: Math.round(78 * scale * hpMult),
-            speed: 26 + Math.min(7, waveNum * 0.4),
-            reward: 13,
-            radius: 13,
-            siegeDmg: 8,
-            magicRes: 0.1
+            type: r.type,
+            name: def.name,
+            hp: Math.round(def.hp * scale * hpMult),
+            speed: def.speed + Math.min(def.speedMax, waveNum * def.speedGrow),
+            reward: def.reward,
+            radius: def.radius,
+            siegeDmg: Math.round(def.siegeDmg * dmgScale),
+            magicRes: def.magicRes
           });
         }
-      }
+      });
 
-      if (waveNum >= 3) {
-        const orcCount = 1 + Math.floor(waveNum * 0.55);
-        for (let i = 0; i < orcCount; i++) {
-          list.push({
-            type: 'orc',
-            name: '重装拆塔兽人',
-            hp: Math.round(165 * scale * hpMult),
-            speed: 22 + Math.min(6, waveNum * 0.35),
-            reward: 18,
-            radius: 15,
-            siegeDmg: 22,
-            magicRes: 0.1
-          });
-        }
-      }
-
-      if (waveNum >= 5) {
-        const demonCount = Math.floor((waveNum - 3) * 0.55);
-        for (let i = 0; i < demonCount; i++) {
-          list.push({
-            type: 'demon',
-            name: '红角恶魔',
-            hp: Math.round(145 * scale * hpMult),
-            speed: 31 + Math.min(8, waveNum * 0.45),
-            reward: 20,
-            radius: 14,
-            siegeDmg: 18,
-            magicRes: 0.45
-          });
-        }
-      }
-
-      // 每6波或第12波压轴兽人酋长 BOSS
+      // 每6波压轴兽人酋长 BOSS
       if (waveNum % 6 === 0) {
         list.push({
           type: 'boss',
@@ -1099,7 +1082,7 @@
           speed: 17,
           reward: 95,
           radius: 22,
-          siegeDmg: 48,
+          siegeDmg: Math.round(48 * dmgScale),
           magicRes: 0.25,
           isBoss: true
         });
@@ -1602,7 +1585,8 @@
               siegeTargetY: p0.y
             });
             state.portalPulses.push({ x: p0.x, y: p0.y, r: 8, maxR: 38, life: 0.45, color: next.isBoss ? '#ff5252' : '#ce93d8' });
-            state.spawnTimer = next.isBoss ? 1.4 : 0.95;
+            // 波次越高出兵越密
+            state.spawnTimer = next.isBoss ? 1.4 : Math.max(0.55, 0.95 - state.wave * 0.03);
           }
         } else if (state.enemies.length === 0) {
           // 本波清空
