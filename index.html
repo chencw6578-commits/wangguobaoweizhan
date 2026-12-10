@@ -888,8 +888,31 @@
 
     // 圣骑士巡逻区域上边界：只在地图下半区活动，不追到魔物传送门（家门口）
     const HERO_PATROL_MIN_Y = 480;
-    // 圣骑士非战斗时的巡逻路线：沿城墙前线来回走动
-    const HERO_PATROL_POINTS = [{ x: 150, y: 635 }, { x: 390, y: 635 }];
+    // 圣骑士非战斗时的巡逻路线：沿当前地图路面（巡逻区域内的路段）来回走动
+    function getHeroPatrolPoints() {
+      const path = getMapConfig().paths[0];
+      const pts = [];
+      for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i];
+        const b = path[i + 1];
+        if (b.y <= HERO_PATROL_MIN_Y) continue;
+        if (a.y < HERO_PATROL_MIN_Y) {
+          const k = (HERO_PATROL_MIN_Y - a.y) / (b.y - a.y);
+          pts.push({ x: a.x + (b.x - a.x) * k, y: HERO_PATROL_MIN_Y });
+        }
+        pts.push({ x: b.x, y: b.y });
+      }
+      // 终点停在城堡大门前，不贴门
+      const n = pts.length;
+      if (n >= 2) {
+        const last = pts[n - 1];
+        const prev = pts[n - 2];
+        const len = Math.hypot(last.x - prev.x, last.y - prev.y) || 1;
+        const k = Math.max(0, 1 - 34 / len);
+        pts[n - 1] = { x: prev.x + (last.x - prev.x) * k, y: prev.y + (last.y - prev.y) * k };
+      }
+      return pts;
+    }
 
     // ==================== 5. 关卡初始化与刷怪队列 ====================
     function initGame() {
@@ -983,8 +1006,12 @@
         retreating: false,
         deadTimer: 0,
         deathCount: 0,
-        attackAnim: 0
+        attackAnim: 0,
+        patrolIndex: 0,
+        patrolDir: 1,
+        patrolPause: 0
       };
+      state.heroPatrol = getHeroPatrolPoints();
 
       prepareWaveQueue(state.wave);
       updateCardSelectionUI();
@@ -1424,17 +1451,25 @@
               h.tx = frontEnemy.x;
               h.ty = frontEnemy.y;
               h.patrolPause = 0;
-            } else if (h.role === 'paladin') {
-              // 非战斗：沿城墙前线来回巡逻，到端点稍作停留后折返
-              const target = HERO_PATROL_POINTS[h.patrolIndex || 0];
+            } else if (h.role === 'paladin' && state.heroPatrol && state.heroPatrol.length > 0) {
+              // 非战斗：沿路面来回巡逻，到端点稍作停留后折返
+              const pts = state.heroPatrol;
+              const idx = h.patrolIndex || 0;
+              const dir = h.patrolDir || 1;
+              const target = pts[idx];
               h.tx = target.x;
               h.ty = target.y;
               patrolling = true;
               if (Math.hypot(h.x - target.x, h.y - target.y) <= 6) {
-                h.patrolPause = (h.patrolPause || 0) + dt;
-                if (h.patrolPause >= 1) {
-                  h.patrolPause = 0;
-                  h.patrolIndex = ((h.patrolIndex || 0) + 1) % HERO_PATROL_POINTS.length;
+                if (idx + dir < 0 || idx + dir >= pts.length) {
+                  h.patrolPause = (h.patrolPause || 0) + dt;
+                  if (h.patrolPause >= 1) {
+                    h.patrolPause = 0;
+                    h.patrolDir = -dir;
+                    h.patrolIndex = idx + h.patrolDir;
+                  }
+                } else {
+                  h.patrolIndex = idx + dir;
                 }
               }
             } else {
