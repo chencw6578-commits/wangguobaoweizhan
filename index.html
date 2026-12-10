@@ -1,0 +1,3476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>等距卡通塔防：王国守卫战</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #162413;
+      font-family: 'Fredoka', 'Noto Sans SC', sans-serif;
+    }
+    .game-outline {
+      text-shadow:
+        -1.5px -1.5px 0 #26170d,
+         1.5px -1.5px 0 #26170d,
+        -1.5px  1.5px 0 #26170d,
+         1.5px  1.5px 0 #26170d,
+         0px    2.5px 0 #1a0f08;
+    }
+    .cartoon-panel {
+      background: linear-gradient(180deg, #4b311e 0%, #362113 100%);
+      border: 2.5px solid #221309;
+      box-shadow: 0 4px 0 #180d06, inset 0 2px 0 rgba(255, 224, 178, 0.25);
+    }
+    .cartoon-btn {
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+    .cartoon-btn:active {
+      transform: translateY(2px) scale(0.97);
+    }
+    .card-selected {
+      transform: translateY(-6px) scale(1.04) !important;
+      box-shadow: 0 0 0 3px #ffd54f, 0 8px 16px rgba(0,0,0,0.6) !important;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 213, 79, 0.45)); }
+      50% { filter: drop-shadow(0 0 10px rgba(255, 213, 79, 0.9)); }
+    }
+    .wave-ready-glow {
+      animation: pulseGlow 1.5s infinite ease-in-out;
+    }
+    .modal-backdrop {
+      background: rgba(12, 18, 10, 0.78);
+      backdrop-filter: blur(4px);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="relative flex items-center justify-center w-screen h-screen bg-[#152412]">
+
+  <!-- 主游戏容器：移动端/桌面自适应比例 -->
+  <div id="game-wrapper" class="relative w-full h-full max-w-[540px] max-h-[960px] overflow-hidden shadow-2xl bg-[#3d6b2c]">
+    <!-- 2.5D 等距手绘风主画布 -->
+    <canvas id="gameCanvas" class="block w-full h-full cursor-pointer"></canvas>
+
+    <!-- ==================== 游戏登录主界面 (Lobby) ==================== -->
+    <div id="lobby-screen" class="absolute inset-0 z-50 flex flex-col justify-between p-4 bg-gradient-to-b from-[#172814]/85 via-[#1f3319]/65 to-[#152211]/92 backdrop-blur-[2px] transition-opacity duration-300">
+      <!-- 顶部玩家信息与资源栏 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 bg-[#2a190e]/90 border-2 border-[#6e472b] rounded-full py-1 pl-1.5 pr-3.5 shadow-lg">
+          <div id="lobby-avatar" class="w-9 h-9 rounded-full bg-gradient-to-b from-[#ffd54f] to-[#ff8f00] border-2 border-[#fff3e0] flex items-center justify-center text-lg shadow">
+            👑
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="lobby-player-name" class="text-white font-black text-xs">皇家守护者</span>
+              <span id="lobby-rank-badge" class="bg-[#ff6f00] text-white text-[9px] font-black px-1.5 py-0.2 rounded-full">见习领主</span>
+            </div>
+            <div class="text-[#ffe082] text-[10px] font-bold">总胜场: <span id="lobby-wins">0</span> | 最高波次: <span id="lobby-best-wave">0</span></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center gap-1 bg-[#2a190e]/90 border-2 border-[#6e472b] rounded-full px-2.5 py-1 shadow-lg">
+            <span class="text-sm">💎</span>
+            <span id="lobby-gems" class="text-[#80d8ff] font-black text-xs">120</span>
+          </div>
+          <button id="btn-lobby-guide" class="cartoon-btn w-8 h-8 rounded-full bg-[#3e2723] border-2 border-[#8d6e63] text-white flex items-center justify-center text-xs shadow-lg" title="图鉴与说明">
+            📖
+          </button>
+          <button id="btn-lobby-settings" class="cartoon-btn w-8 h-8 rounded-full bg-[#3e2723] border-2 border-[#8d6e63] text-white flex items-center justify-center text-xs shadow-lg" title="设置">
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <!-- 中部主标题徽章与皇家英雄展示 -->
+      <div class="flex flex-col items-center text-center my-auto px-2">
+        <div class="inline-flex items-center gap-1.5 bg-[#26160c]/85 border border-[#ffb300]/60 text-[#ffd54f] text-[11px] font-black px-3 py-1 rounded-full mb-2 shadow">
+          <span>⚔️ 2.5D 等距策略塔防</span>
+          <span>•</span>
+          <span>🔨 残骸抢修流</span>
+        </div>
+
+        <div class="relative mb-2">
+          <h1 class="text-4xl sm:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-[#fff59d] via-[#ffca28] to-[#ff6f00] drop-shadow-[0_4px_0_#2c1608] tracking-wide">
+            王国守卫战
+          </h1>
+          <div class="text-white/95 font-black text-xs tracking-[0.25em] game-outline mt-0.5">
+            KINGDOM BASTION
+          </div>
+        </div>
+
+        <!-- 英雄快捷切换条 -->
+        <div class="cartoon-panel rounded-2xl px-3.5 py-2.5 w-full max-w-[360px] mb-3">
+          <div class="flex items-center justify-between text-[11px] text-[#ffe0b2] font-bold mb-1.5">
+            <span>🎖️ 驻守英雄（自动巡逻迎敌）</span>
+            <span id="lobby-hero-role" class="text-[#ffd54f]">圣骑士 • 近战拦阻</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button data-hero="paladin" class="hero-pick-btn active bg-[#26160c] border-2 border-[#ffd54f] rounded-xl py-1.5 px-2 flex flex-col items-center">
+              <span class="text-lg">🛡️</span>
+              <span class="text-white text-[11px] font-black">圣骑士</span>
+              <span class="text-[#a5d6a7] text-[9px]">高防格挡</span>
+            </button>
+            <button data-hero="archmage" class="hero-pick-btn bg-[#26160c]/80 border-2 border-[#5d4037] rounded-xl py-1.5 px-2 flex flex-col items-center">
+              <span class="text-lg">🔮</span>
+              <span class="text-white text-[11px] font-black">大魔导</span>
+              <span class="text-[#ce93d8] text-[9px]">奥术群伤</span>
+            </button>
+            <button data-hero="ranger" class="hero-pick-btn bg-[#26160c]/80 border-2 border-[#5d4037] rounded-xl py-1.5 px-2 flex flex-col items-center">
+              <span class="text-lg">🏹</span>
+              <span class="text-white text-[11px] font-black">游侠</span>
+              <span class="text-[#fff59d] text-[9px]">狙击暴击</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 当前选中地图预告卡 -->
+        <div id="lobby-map-preview" class="flex items-center justify-between w-full max-w-[360px] bg-[#1b2e17]/90 border-2 border-[#689f38] rounded-2xl px-3.5 py-2 mb-3 shadow-lg">
+          <div class="flex items-center gap-2.5 text-left">
+            <div id="lobby-map-icon" class="w-10 h-10 rounded-xl bg-[#33691e] border border-[#aed581] flex items-center justify-center text-xl">🌲</div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span id="lobby-map-name" class="text-white font-black text-sm">翠绿边境</span>
+                <span id="lobby-mode-tag" class="bg-[#2e7d32] text-[#c8e6c9] text-[9px] font-black px-1.5 py-0.5 rounded">标准战役</span>
+              </div>
+              <div id="lobby-map-desc" class="text-[#c5e1a5] text-[10px] font-bold">双路汇合桥梁 • 12波守护</div>
+            </div>
+          </div>
+          <button id="btn-quick-map" class="cartoon-btn bg-[#558b2f] hover:bg-[#689f38] border border-[#c5e1a5] text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl">
+            切换地图
+          </button>
+        </div>
+      </div>
+
+      <!-- 底部主开始按钮与三项核心入口 -->
+      <div class="flex flex-col items-center gap-2.5 w-full max-w-[380px] mx-auto pb-1">
+        <button id="btn-start-battle" class="cartoon-btn wave-ready-glow w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#ffca28] via-[#ffb300] to-[#ef6c00] border-[3px] border-[#3e1f08] shadow-[0_5px_0_#261204] flex items-center justify-center gap-2">
+          <span class="text-xl">⚔️</span>
+          <span class="text-white font-black text-xl tracking-wider game-outline">开始守卫战</span>
+        </button>
+
+        <div class="grid grid-cols-3 gap-2 w-full">
+          <button id="btn-open-maps" class="cartoon-btn cartoon-panel rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-base">🗺️</span>
+            <span class="text-[#ffe082] font-black text-[11px]">战役/无尽</span>
+          </button>
+          <button id="btn-open-tech" class="cartoon-btn cartoon-panel rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-base">🏛️</span>
+            <span class="text-[#80d8ff] font-black text-[11px]">军械科技</span>
+          </button>
+          <button id="btn-open-rank" class="cartoon-btn cartoon-panel rounded-xl py-2 px-1 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-base">📊</span>
+            <span class="text-[#ffab91] font-black text-[11px]">荣耀榜</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 战斗顶部 HUD ==================== -->
+    <div id="battle-hud" class="hidden absolute top-0 left-0 right-0 z-20 p-2 flex flex-col gap-1.5 pointer-events-none">
+      <!-- 第一行：核心状态条 -->
+      <div class="flex items-center justify-between gap-1 pointer-events-auto">
+        <!-- 城堡生命 -->
+        <div class="flex items-center gap-1 bg-[#2a170c]/90 border-2 border-[#5d3a22] rounded-full px-2.5 py-1 shadow">
+          <span class="text-sm">❤️</span>
+          <span id="hud-lives" class="text-[#ff8a80] font-black text-xs sm:text-sm game-outline">20</span>
+        </div>
+
+        <!-- 皇家金币 -->
+        <div class="flex items-center gap-1 bg-[#2a170c]/90 border-2 border-[#5d3a22] rounded-full px-2.5 py-1 shadow">
+          <span class="text-sm">🪙</span>
+          <span id="hud-gold" class="text-[#ffd54f] font-black text-xs sm:text-sm game-outline">200</span>
+        </div>
+
+        <!-- 当前波次 -->
+        <div class="flex items-center gap-1 bg-[#2a170c]/90 border-2 border-[#5d3a22] rounded-full px-2.5 py-1 shadow">
+          <span class="text-xs">🌊</span>
+          <span id="hud-wave" class="text-white font-black text-xs sm:text-sm game-outline">1/12</span>
+        </div>
+
+        <!-- 提前下一波按钮 -->
+        <button id="btn-next-wave" class="cartoon-btn bg-gradient-to-b from-[#ff7043] to-[#d84315] border-2 border-[#3e1608] rounded-full px-2.5 py-1 text-white font-black text-[11px] shadow flex items-center gap-1">
+          <span>⚡</span>
+          <span id="next-wave-label">出兵</span>
+        </button>
+
+        <!-- 倍速 & 暂停 -->
+        <div class="flex items-center gap-1">
+          <button id="btn-speed" class="cartoon-btn bg-[#3e2723] border-2 border-[#795548] rounded-full px-2 py-1 text-[#ffe082] font-black text-[11px] shadow">
+            1x
+          </button>
+          <button id="btn-pause" class="cartoon-btn bg-[#3e2723] border-2 border-[#795548] rounded-full w-7 h-7 flex items-center justify-center text-white text-xs shadow">
+            ⏸️
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：工匠抢修、返回首页与快捷弹窗 -->
+      <div class="flex items-center justify-between gap-1 pointer-events-auto">
+        <div class="flex items-center gap-1">
+          <button id="btn-back-home" class="cartoon-btn bg-[#2d1c10]/90 border border-[#8d6e63] rounded-full px-2 py-0.5 text-[#ffe0b2] font-black text-[10px] shadow flex items-center gap-0.5">
+            <span>🏠</span>
+            <span>首页</span>
+          </button>
+          <button id="btn-worker-upg" class="cartoon-btn bg-[#2d1c10]/90 border border-[#ffb300]/70 rounded-full px-2 py-0.5 text-[#ffd54f] font-black text-[10px] shadow">
+            🔨 工匠Lv.1 (80g)
+          </button>
+          <button id="btn-repair-all" class="cartoon-btn bg-[#1b5e20]/90 border border-[#81c784] rounded-full px-2 py-0.5 text-[#c8e6c9] font-black text-[10px] shadow">
+            🛠️ 全体抢修 (45g)
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <button id="btn-hud-quests" class="cartoon-btn bg-[#2d1c10]/90 border border-[#8d6e63] rounded-full w-6 h-6 flex items-center justify-center text-[11px] shadow" title="悬赏">
+            🏆
+          </button>
+          <button id="btn-hud-guide" class="cartoon-btn bg-[#2d1c10]/90 border border-[#8d6e63] rounded-full w-6 h-6 flex items-center justify-center text-[11px] shadow" title="图鉴说明">
+            📖
+          </button>
+          <button id="btn-hud-settings" class="cartoon-btn bg-[#2d1c10]/90 border border-[#8d6e63] rounded-full w-6 h-6 flex items-center justify-center text-[11px] shadow" title="设置">
+            ⚙️
+          </button>
+        </div>
+      </div>
+
+      <!-- 第三行：波次出怪预告与状态提示条 -->
+      <div class="mx-auto pointer-events-none">
+        <div id="status-hint" class="bg-[#1b1008]/80 border border-[#8d6e63]/60 text-[#ffe082] text-[10px] font-bold px-3 py-0.5 rounded-full shadow">
+          点击闪烁的建筑地基建造防御塔
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 战斗左下角：皇家英雄状态卡 ==================== -->
+    <div id="hero-hud-card" class="hidden absolute left-2 bottom-[66px] z-20 flex flex-col gap-1 pointer-events-auto">
+      <div id="btn-hero-info" class="cartoon-btn cartoon-panel rounded-xl px-2 py-1.5 w-[134px] cursor-pointer">
+        <div class="flex items-center justify-between gap-1">
+          <span id="hero-hud-name" class="text-[#ffd54f] font-black text-[10px] truncate">圣骑士 Lv.1</span>
+          <span id="hero-hud-icon" class="text-xs">🛡️</span>
+        </div>
+        <div class="w-full h-1.5 bg-[#1a0f08] rounded-full overflow-hidden mt-1 border border-black/50">
+          <div id="hero-hp-bar" class="h-full bg-[#69f0ae] transition-all duration-150" style="width: 100%"></div>
+        </div>
+        <div class="w-full h-1 bg-[#1a0f08] rounded-full overflow-hidden mt-0.5">
+          <div id="hero-xp-bar" class="h-full bg-[#ffd54f]" style="width: 0%"></div>
+        </div>
+        <div id="hero-hud-status" class="text-[9px] text-[#a5d6a7] font-bold mt-0.5 truncate">巡逻警戒中</div>
+      </div>
+
+      <button id="btn-hero-ult" class="cartoon-btn bg-gradient-to-r from-[#ffb300] to-[#ff6f00] border-2 border-[#3e1f08] rounded-xl px-2 py-1 text-white font-black text-[10px] shadow flex items-center justify-center gap-1">
+        <span>⚡</span>
+        <span id="cd-hero-ult">英雄神罚</span>
+      </button>
+    </div>
+
+    <!-- ==================== 战斗右下角：主动技能（保留原始名称：援军 / 火雨） ==================== -->
+    <div id="skill-hud-group" class="hidden absolute right-2 bottom-[66px] z-20 flex flex-col gap-1.5 pointer-events-auto">
+      <button id="btn-skill-reinforce" class="cartoon-btn relative overflow-hidden bg-gradient-to-b from-[#42a5f5] to-[#1565c0] border-2 border-[#0d2b52] rounded-xl px-2.5 py-1.5 text-white font-black text-[11px] shadow flex items-center gap-1.5 min-w-[82px] justify-center">
+        <span class="text-sm">🛡️</span>
+        <span id="cd-reinforce" class="game-outline">援军</span>
+      </button>
+
+      <button id="btn-skill-meteor" class="cartoon-btn relative overflow-hidden bg-gradient-to-b from-[#ff7043] to-[#c62828] border-2 border-[#3e0d0d] rounded-xl px-2.5 py-1.5 text-white font-black text-[11px] shadow flex items-center gap-1.5 min-w-[82px] justify-center">
+        <span class="text-sm">☄️</span>
+        <span id="cd-meteor" class="game-outline">火雨</span>
+      </button>
+    </div>
+
+    <!-- ==================== 已建防御塔选中/升级/转职浮窗 ==================== -->
+    <div id="tower-inspector" class="hidden absolute left-1/2 -translate-x-1/2 bottom-[68px] z-30 w-[92%] max-w-[360px] cartoon-panel rounded-2xl p-2.5 shadow-2xl">
+      <div class="flex items-center justify-between mb-1">
+        <div class="flex items-center gap-1.5">
+          <span id="insp-title" class="text-[#ffd54f] font-black text-xs">箭塔 Lv.1</span>
+          <span id="insp-state-badge" class="bg-[#2e7d32] text-white text-[9px] font-black px-1.5 py-0.5 rounded">完好</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-insp-target" class="cartoon-btn bg-[#26160c] border border-[#ffb300]/60 text-[#ffe082] text-[9px] font-black px-1.5 py-0.5 rounded">
+            🎯 最靠前
+          </button>
+          <button id="btn-insp-close" class="text-[#bcaaa4] hover:text-white font-black text-xs px-1">✕</button>
+        </div>
+      </div>
+
+      <div id="insp-stats" class="text-[#ffe0b2] text-[10px] font-bold mb-2">
+        耐久: 100/100 • 累计伤害: 0 • 击杀: 0
+      </div>
+
+      <!-- 常规升级/修复/拆除按钮组 -->
+      <div id="insp-actions" class="grid grid-cols-3 gap-1.5">
+        <button id="btn-insp-upgrade" class="cartoon-btn bg-gradient-to-b from-[#66bb6a] to-[#2e7d32] border border-[#1b5e20] rounded-xl py-1.5 px-1 text-white font-black text-[10px]">
+          ⬆️ 升级 (60g)
+        </button>
+        <button id="btn-insp-repair" class="cartoon-btn bg-gradient-to-b from-[#42a5f5] to-[#1565c0] border border-[#0d47a1] rounded-xl py-1.5 px-1 text-white font-black text-[10px]">
+          🔨 派工修 (15g)
+        </button>
+        <button id="btn-insp-sell" class="cartoon-btn bg-gradient-to-b from-[#ef5350] to-[#c62828] border border-[#7f0000] rounded-xl py-1.5 px-1 text-white font-black text-[10px]">
+          💰 拆除 (+35g)
+        </button>
+      </div>
+
+      <!-- Lv.3 终极二选一转职面板 -->
+      <div id="insp-spec-panel" class="hidden grid grid-cols-2 gap-1.5 mt-1.5">
+        <button id="btn-spec-a" class="cartoon-btn bg-gradient-to-b from-[#ab47bc] to-[#6a1b9a] border border-[#ffd54f] rounded-xl p-1.5 text-left">
+          <div id="spec-a-name" class="text-[#ffd54f] font-black text-[10px]">✨ 精灵狙击 (150g)</div>
+          <div id="spec-a-desc" class="text-white/90 text-[9px]">超远射程 + 致命暴击</div>
+        </button>
+        <button id="btn-spec-b" class="cartoon-btn bg-gradient-to-b from-[#ffa726] to-[#ef6c00] border border-[#ffd54f] rounded-xl p-1.5 text-left">
+          <div id="spec-b-name" class="text-[#fff59d] font-black text-[10px]">⚡ 连发重弩 (150g)</div>
+          <div id="spec-b-desc" class="text-white/90 text-[9px]">极速双发 + 穿透破甲</div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 底部精简紧凑版四张防御塔卡牌栏 ==================== -->
+    <div id="bottom-deck" class="hidden absolute bottom-1.5 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-[440px] grid grid-cols-4 gap-1.5 px-1">
+      <!-- 1. 弓箭手塔 -->
+      <button data-tower="archer" class="tower-card cartoon-btn bg-gradient-to-b from-[#66bb6a] to-[#2e7d32] border-2 border-[#1b3b18] rounded-xl py-1 px-1 flex flex-col items-center shadow-md">
+        <div class="flex items-center gap-1">
+          <span class="text-sm leading-none">🏹</span>
+          <span class="text-white font-black text-[10px] game-outline">箭塔</span>
+        </div>
+        <span class="bg-[#1b3b18]/85 text-[#ffd54f] font-black text-[9px] px-1.5 rounded-full mt-0.5">50g</span>
+      </button>
+
+      <!-- 2. 加农炮塔 -->
+      <button data-tower="cannon" class="tower-card cartoon-btn bg-gradient-to-b from-[#ffa726] to-[#e65100] border-2 border-[#4a1c04] rounded-xl py-1 px-1 flex flex-col items-center shadow-md">
+        <div class="flex items-center gap-1">
+          <span class="text-sm leading-none">💣</span>
+          <span class="text-white font-black text-[10px] game-outline">炮塔</span>
+        </div>
+        <span class="bg-[#4a1c04]/85 text-[#ffd54f] font-black text-[9px] px-1.5 rounded-full mt-0.5">80g</span>
+      </button>
+
+      <!-- 3. 大法师塔 -->
+      <button data-tower="mage" class="tower-card cartoon-btn bg-gradient-to-b from-[#ab47bc] to-[#6a1b9a] border-2 border-[#2c0942] rounded-xl py-1 px-1 flex flex-col items-center shadow-md">
+        <div class="flex items-center gap-1">
+          <span class="text-sm leading-none">🔮</span>
+          <span class="text-white font-black text-[10px] game-outline">法塔</span>
+        </div>
+        <span class="bg-[#2c0942]/85 text-[#ffd54f] font-black text-[9px] px-1.5 rounded-full mt-0.5">75g</span>
+      </button>
+
+      <!-- 4. 蓝水晶方尖碑 -->
+      <button data-tower="crystal" class="tower-card cartoon-btn bg-gradient-to-b from-[#29b6f6] to-[#0277bd] border-2 border-[#062942] rounded-xl py-1 px-1 flex flex-col items-center shadow-md">
+        <div class="flex items-center gap-1">
+          <span class="text-sm leading-none">💎</span>
+          <span class="text-white font-black text-[10px] game-outline">水晶</span>
+        </div>
+        <span class="bg-[#062942]/85 text-[#ffd54f] font-black text-[9px] px-1.5 rounded-full mt-0.5">90g</span>
+      </button>
+    </div>
+
+    <!-- ==================== 战局肉鸽赐福三选一弹窗 ==================== -->
+    <div id="boon-modal" class="hidden absolute inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[380px] text-center">
+        <div class="text-[#ffd54f] font-black text-lg game-outline">✨ 皇家战局赐福 ✨</div>
+        <p class="text-[#ffe0b2] text-xs font-bold mb-3">选择一项本局生效的战术强化</p>
+        <div id="boon-options" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 地图与模式选择弹窗 (z-[60]) ==================== -->
+    <div id="map-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[400px] max-h-[86vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[#ffd54f] font-black text-lg game-outline">🗺️ 选择战役地图与模式</h3>
+          <button class="close-modal-btn text-white font-black text-base px-2">✕</button>
+        </div>
+
+        <!-- 模式切换 -->
+        <div class="grid grid-cols-3 gap-1.5 mb-3">
+          <button data-mode="standard" class="mode-select-btn bg-[#2e7d32] border-2 border-[#ffd54f] rounded-xl py-1.5 text-white font-black text-xs">
+            标准战役
+          </button>
+          <button data-mode="hardcore" class="mode-select-btn bg-[#26160c] border-2 border-[#5d4037] rounded-xl py-1.5 text-[#ffe0b2] font-black text-xs">
+            残局试炼
+          </button>
+          <button data-mode="endless" class="mode-select-btn bg-[#26160c] border-2 border-[#5d4037] rounded-xl py-1.5 text-[#80d8ff] font-black text-xs">
+            无尽深渊
+          </button>
+        </div>
+
+        <div id="map-list" class="flex flex-col gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 军械科技树弹窗 (z-[60]) ==================== -->
+    <div id="tech-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[400px] max-h-[86vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[#80d8ff] font-black text-lg game-outline">🏛️ 皇家军械科技</h3>
+          <div class="flex items-center gap-2">
+            <span class="bg-[#1b1008] border border-[#80d8ff]/50 text-[#80d8ff] text-xs font-black px-2.5 py-0.5 rounded-full">
+              💎 <span id="tech-gems-display">120</span>
+            </span>
+            <button class="close-modal-btn text-white font-black text-base px-1">✕</button>
+          </div>
+        </div>
+        <p class="text-[#ffe0b2] text-[11px] font-bold mb-3">消耗宝石永久强化全军属性（自动本地存档）</p>
+        <div id="tech-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 无尽荣耀榜弹窗 (z-[60]) ==================== -->
+    <div id="rank-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[380px] max-h-[84vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[#ffab91] font-black text-lg game-outline">📊 王国无尽荣耀榜</h3>
+          <button class="close-modal-btn text-white font-black text-base px-2">✕</button>
+        </div>
+        <div id="rank-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 成就与每日悬赏弹窗 (z-[60]) ==================== -->
+    <div id="quests-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[390px] max-h-[84vh] overflow-y-auto no-scrollbar">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[#ffd54f] font-black text-lg game-outline">🏆 王国悬赏与成就</h3>
+          <button class="close-modal-btn text-white font-black text-base px-2">✕</button>
+        </div>
+        <div id="quests-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 守卫手册与图鉴弹窗 (z-[60]) ==================== -->
+    <div id="guide-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[400px] max-h-[84vh] overflow-y-auto no-scrollbar text-left">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[#ffd54f] font-black text-lg game-outline">📖 守卫手册与兵种图鉴</h3>
+          <button class="close-modal-btn text-white font-black text-base px-2">✕</button>
+        </div>
+        <div class="space-y-2.5 text-xs text-[#ffe0b2]">
+          <div class="bg-[#26160c] rounded-xl p-2.5 border border-[#6d4c41]">
+            <div class="text-[#ffd54f] font-black mb-1">🔨 特色玩法：残骸与工匠抢修</div>
+            <p class="text-[11px] leading-relaxed">重装兽人、恶魔与首领会挥舞武器砸毁你的防御塔与城墙！被打爆的建筑会化作冒烟残骸（不会消失），点击残骸可派工匠抢修恢复战斗力。</p>
+          </div>
+          <div class="bg-[#26160c] rounded-xl p-2.5 border border-[#6d4c41]">
+            <div class="text-[#80d8ff] font-black mb-1">👑 皇家英雄与技能规则</div>
+            <p class="text-[11px] leading-relaxed">• <b>皇家英雄</b>：开局免费登场并自动巡逻迎敌；生命低于 <b>10%</b> 时会撤回主城堡大门前休整回血，回满后重返前线。<br>• <b>援军（冷却 28s）</b>：点击战场路口空降 2 名铁甲骑士拦截敌军 10 秒。<br>• <b>火雨（冷却 24s）</b>：对指定区域降下陨石造成巨额范围伤害。</p>
+          </div>
+          <div class="bg-[#26160c] rounded-xl p-2.5 border border-[#6d4c41]">
+            <div class="text-[#a5d6a7] font-black mb-1">🏰 四大防御塔与 Lv.3 终极转职</div>
+            <p class="text-[11px] leading-relaxed">• <b>箭塔</b>：高攻速点杀 → 转职【精灵狙击 / 连发重弩】<br>• <b>炮塔</b>：范围溅射群伤 → 转职【重型榴弹炮 / 震荡迫击炮】<br>• <b>法塔</b>：无视护甲+减速 → 转职【雷霆大魔导 / 极寒冰霜】<br>• <b>水晶</b>：友军攻速光环+冰脉冲 → 转职【圣光增幅 / 奥术湮灭】</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 系统设置 / 暂停弹窗 (z-[60]) ==================== -->
+    <div id="settings-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-4 w-full max-w-[340px] text-center">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-[#ffd54f] font-black text-lg game-outline">⚙️ 战场设置</h3>
+          <button class="close-modal-btn text-white font-black text-base px-2">✕</button>
+        </div>
+
+        <div class="space-y-2.5 mb-4">
+          <button id="btn-toggle-sfx" class="cartoon-btn w-full bg-[#26160c] border-2 border-[#6d4c41] rounded-xl py-2 px-3 flex items-center justify-between text-white font-black text-xs">
+            <span>🔊 战场音效</span>
+            <span id="sfx-status-text" class="text-[#69f0ae]">已开启</span>
+          </button>
+          <button id="btn-replay-tutorial" class="cartoon-btn w-full bg-[#26160c] border-2 border-[#6d4c41] rounded-xl py-2 px-3 flex items-center justify-between text-white font-black text-xs">
+            <span>🎓 重播新手引导</span>
+            <span class="text-[#ffd54f]">点击触发</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-restart-battle" class="cartoon-btn bg-gradient-to-b from-[#ffa726] to-[#ef6c00] border-2 border-[#3e1f08] rounded-xl py-2 text-white font-black text-xs">
+            🔄 重新开始
+          </button>
+          <button id="btn-return-lobby" class="cartoon-btn bg-gradient-to-b from-[#ef5350] to-[#c62828] border-2 border-[#4a0d0d] rounded-xl py-2 text-white font-black text-xs">
+            🏠 返回大厅
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 胜负结算弹窗 (z-[60]) ==================== -->
+    <div id="result-modal" class="hidden absolute inset-0 z-[60] modal-backdrop flex items-center justify-center p-4">
+      <div class="cartoon-panel rounded-3xl p-5 w-full max-w-[360px] text-center">
+        <div id="result-emoji" class="text-5xl mb-2">👑</div>
+        <h2 id="result-title" class="text-2xl font-black text-[#ffd54f] game-outline mb-1">王国大捷！</h2>
+        <p id="result-subtitle" class="text-[#ffe0b2] text-xs font-bold mb-3">你成功守住了皇家城堡！</p>
+        <div id="result-stats" class="bg-[#26160c] rounded-2xl p-3 border border-[#6d4c41] text-xs text-white space-y-1 mb-4"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-result-retry" class="cartoon-btn bg-gradient-to-b from-[#66bb6a] to-[#2e7d32] border-2 border-[#1b5e20] rounded-xl py-2.5 text-white font-black text-sm">
+            ⚔️ 再战一局
+          </button>
+          <button id="btn-result-lobby" class="cartoon-btn bg-gradient-to-b from-[#ffa726] to-[#ef6c00] border-2 border-[#3e1f08] rounded-xl py-2.5 text-white font-black text-sm">
+            🏠 返回大厅
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 轻量化新手引导气泡 ==================== -->
+    <div id="tutorial-toast" class="hidden absolute top-[116px] left-1/2 -translate-x-1/2 z-40 w-[90%] max-w-[340px] bg-[#1a1008]/95 border-2 border-[#ffd54f] rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">💡</span>
+        <span id="tutorial-text" class="text-[#fff59d] text-[11px] font-bold leading-snug"></span>
+      </div>
+      <button id="btn-tutorial-skip" class="text-[#bcaaa4] hover:text-white text-[10px] font-black px-2 py-1 rounded bg-white/10 shrink-0">
+        跳过
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 1. Web Audio 合成音效引擎 ====================
+    const SoundFX = (() => {
+      let ctx = null;
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      }
+      function playTone(freq, endFreq, duration, type = 'triangle', vol = 0.08) {
+        if (!saveData.sfx) return;
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+      return {
+        shoot: () => playTone(620, 260, 0.07, 'triangle', 0.05),
+        cannon: () => playTone(150, 45, 0.18, 'sawtooth', 0.09),
+        magic: () => playTone(880, 420, 0.14, 'sine', 0.06),
+        build: () => playTone(320, 560, 0.14, 'triangle', 0.08),
+        hammer: () => playTone(260, 140, 0.08, 'square', 0.06),
+        siegeHit: () => playTone(120, 55, 0.15, 'sawtooth', 0.08),
+        coin: () => playTone(980, 1320, 0.1, 'sine', 0.06),
+        skill: () => playTone(440, 880, 0.25, 'triangle', 0.09),
+        win: () => {
+          playTone(523, 523, 0.12, 'triangle', 0.09);
+          setTimeout(() => playTone(659, 659, 0.12, 'triangle', 0.09), 120);
+          setTimeout(() => playTone(784, 1046, 0.28, 'triangle', 0.1), 240);
+        },
+        lose: () => {
+          playTone(320, 220, 0.2, 'sawtooth', 0.09);
+          setTimeout(() => playTone(210, 110, 0.35, 'sawtooth', 0.09), 200);
+        }
+      };
+    })();
+
+    // ==================== 2. 全局存档与配置数据 ====================
+    const STORAGE_KEY = 'kingdom_bastion_save_v3';
+    const defaultSave = {
+      gems: 120,
+      wins: 0,
+      bestWave: 0,
+      selectedHero: 'paladin',
+      selectedMap: 'forest',
+      selectedMode: 'standard',
+      sfx: true,
+      tutorialDone: false,
+      tech: {
+        goldStart: 0,
+        towerDmg: 0,
+        repairSpeed: 0,
+        castleArmor: 0
+      },
+      quests: {
+        kills: 0,
+        repairs: 0,
+        builds: 0,
+        claimed: {}
+      },
+      leaderboard: [
+        { name: '亚瑟王', hero: '🛡️', wave: 28, score: 18400 },
+        { name: '梅林法师', hero: '🔮', wave: 24, score: 15200 },
+        { name: '风行者', hero: '🏹', wave: 19, score: 11800 }
+      ]
+    };
+
+    let saveData = (() => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(defaultSave));
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultSave,
+          ...parsed,
+          tech: { ...defaultSave.tech, ...(parsed.tech || {}) },
+          quests: { ...defaultSave.quests, ...(parsed.quests || {}), claimed: { ...(parsed.quests?.claimed || {}) } }
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultSave));
+      }
+    })();
+
+    function persistSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch (e) {}
+    }
+
+    // 虚拟 540x960 设计分辨率
+    const W = 540;
+    const H = 960;
+
+    // 地图配置（包含路线、建筑地基、防线城墙及环境主题）
+    const MAPS = {
+      forest: {
+        id: 'forest',
+        name: '翠绿边境',
+        icon: '🌲',
+        desc: '双路汇合桥梁 • 12波守护',
+        bgTop: '#4c8536',
+        bgBot: '#386826',
+        roadColor: '#d7b377',
+        roadBorder: '#9c7844',
+        riverColor: '#29b6f6',
+        paths: [
+          [
+            { x: 110, y: 125 }, { x: 110, y: 270 }, { x: 265, y: 345 },
+            { x: 265, y: 500 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ],
+          [
+            { x: 430, y: 125 }, { x: 430, y: 270 }, { x: 265, y: 345 },
+            { x: 265, y: 500 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ]
+        ],
+        pads: [
+          { id: 'p1', x: 192, y: 215 },
+          { id: 'p2', x: 348, y: 215 },
+          { id: 'p3', x: 155, y: 385 },
+          { id: 'p4', x: 378, y: 385 },
+          { id: 'p5', x: 165, y: 530 },
+          { id: 'p6', x: 372, y: 530 },
+          { id: 'p7', x: 155, y: 690 },
+          { id: 'p8', x: 390, y: 690 }
+        ]
+      },
+      swamp: {
+        id: 'swamp',
+        name: '迷雾沼泽',
+        icon: '🌿',
+        desc: '迂回毒沼长廊 • 高密度魔物',
+        bgTop: '#35543a',
+        bgBot: '#243b28',
+        roadColor: '#9e8c6c',
+        roadBorder: '#6b5c43',
+        riverColor: '#26a69a',
+        paths: [
+          [
+            { x: 95, y: 125 }, { x: 420, y: 235 }, { x: 125, y: 380 },
+            { x: 410, y: 525 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ],
+          [
+            { x: 440, y: 125 }, { x: 420, y: 235 }, { x: 125, y: 380 },
+            { x: 410, y: 525 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ]
+        ],
+        pads: [
+          { id: 'p1', x: 255, y: 165 },
+          { id: 'p2', x: 120, y: 270 },
+          { id: 'p3', x: 275, y: 310 },
+          { id: 'p4', x: 420, y: 385 },
+          { id: 'p5', x: 265, y: 455 },
+          { id: 'p6', x: 140, y: 545 },
+          { id: 'p7', x: 160, y: 690 },
+          { id: 'p8', x: 390, y: 690 }
+        ]
+      },
+      glacier: {
+        id: 'glacier',
+        name: '霜冻雪原',
+        icon: '❄️',
+        desc: '双线并行突袭 • 极致火力考验',
+        bgTop: '#5c7c8a',
+        bgBot: '#435e6b',
+        roadColor: '#cfd8dc',
+        roadBorder: '#78909c',
+        riverColor: '#4fc3f7',
+        paths: [
+          [
+            { x: 120, y: 125 }, { x: 120, y: 470 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ],
+          [
+            { x: 420, y: 125 }, { x: 420, y: 470 }, { x: 270, y: 635 }, { x: 355, y: 775 }
+          ]
+        ],
+        pads: [
+          { id: 'p1', x: 270, y: 210 },
+          { id: 'p2', x: 270, y: 335 },
+          { id: 'p3', x: 270, y: 460 },
+          { id: 'p4', x: 55, y: 300 },
+          { id: 'p5', x: 485, y: 300 },
+          { id: 'p6', x: 55, y: 470 },
+          { id: 'p7', x: 160, y: 690 },
+          { id: 'p8', x: 390, y: 690 }
+        ]
+      }
+    };
+
+    // 防御塔基础属性配置
+    const TOWER_TYPES = {
+      archer: {
+        name: '箭塔',
+        cost: 50,
+        range: 145,
+        damage: 18,
+        cooldown: 0.72,
+        maxHp: 110,
+        color: '#66bb6a',
+        dmgKind: 'phys',
+        specA: { name: '✨ 精灵狙击 (150g)', desc: '超远射程 + 35%致命暴击', range: 195, damage: 46, cooldown: 0.85, crit: 0.35 },
+        specB: { name: '⚡ 连发重弩 (150g)', desc: '极速双发 + 穿透破甲', range: 155, damage: 28, cooldown: 0.38, doubleShot: true }
+      },
+      cannon: {
+        name: '炮塔',
+        cost: 80,
+        range: 130,
+        damage: 34,
+        cooldown: 1.45,
+        splash: 56,
+        maxHp: 145,
+        color: '#ffa726',
+        dmgKind: 'phys',
+        specA: { name: '💥 重型榴弹炮 (150g)', desc: '超大范围爆破 + 燃烧重伤', range: 145, damage: 78, cooldown: 1.5, splash: 82 },
+        specB: { name: '🌋 震荡迫击炮 (150g)', desc: '超远炮击 + 短暂眩晕震退', range: 185, damage: 58, cooldown: 1.35, splash: 68, stun: 0.65 }
+      },
+      mage: {
+        name: '法塔',
+        cost: 75,
+        range: 138,
+        damage: 25,
+        cooldown: 1.05,
+        slow: 0.68,
+        maxHp: 100,
+        color: '#ab47bc',
+        dmgKind: 'magic',
+        specA: { name: '⚡ 雷霆大魔导 (150g)', desc: '奥术闪电弹跳 3 个目标', range: 155, damage: 52, cooldown: 1.0, chain: 2 },
+        specB: { name: '❄️ 极寒冰霜塔 (150g)', desc: '强力寒冰减速 55% + 破魔', range: 150, damage: 44, cooldown: 0.92, slow: 0.45 }
+      },
+      crystal: {
+        name: '水晶',
+        cost: 90,
+        range: 135,
+        damage: 14,
+        cooldown: 1.25,
+        buffRange: 145,
+        maxHp: 130,
+        color: '#29b6f6',
+        dmgKind: 'magic',
+        specA: { name: '🌟 圣光增幅塔 (150g)', desc: '友军攻速+35% 并持续修复周围塔', range: 150, damage: 26, cooldown: 1.1, auraHeal: true },
+        specB: { name: '🔮 奥术湮灭塔 (150g)', desc: '高频奥术脉冲 + 群体减速', range: 155, damage: 38, cooldown: 0.78, slow: 0.6 }
+      }
+    };
+
+    // 战局肉鸽赐福池（12种差异化流派词条）
+    const BOON_POOL = [
+      { id: 'sharp_arrows', icon: '🏹', name: '精钢箭镞', desc: '所有箭塔与游侠暴击率 +20%，暴击伤害提升至 2.2 倍' },
+      { id: 'blast_radius', icon: '💣', name: '高爆火药', desc: '加农炮塔溅射范围 +30%，伤害提升 +25%' },
+      { id: 'arcane_chain', icon: '🔮', name: '奥术过载', desc: '法师塔与水晶塔攻击附加额外闪电链弹跳' },
+      { id: 'master_smith', icon: '🔨', name: '神匠快锤', desc: '所有工匠移动速度与抢修效率提升 +45%' },
+      { id: 'wreck_nova', icon: '💥', name: '残骸爆破协议', desc: '防御塔或城墙被打爆时触发大范围冲击波，眩晕并重创周围魔物' },
+      { id: 'royal_tax', icon: '🪙', name: '战时军饷令', desc: '每次波次结算与提前出兵获得的金币额外 +50%' },
+      { id: 'hero_vigor', icon: '🛡️', name: '圣光庇佑', desc: '皇家英雄最大生命 +35%，城堡内休整回血速度 +45%' },
+      { id: 'frost_aura', icon: '❄️', name: '凛冬结界', desc: '所有进入主防线桥梁的魔物自动受到 20% 减速' },
+      { id: 'fortified_stone', icon: '🧱', name: '黑曜石加固', desc: '所有防御塔与城墙最大耐久度提升 +35%' },
+      { id: 'bounty_hunter', icon: '💰', name: '赏金猎手', desc: '击杀重装兽人、恶魔与首领额外掉落 +6g' },
+      { id: 'rapid_reload', icon: '⚡', name: '全军疾风装填', desc: '全场所有防御塔攻击速度永久提升 +18%' },
+      { id: 'guardian_shield', icon: '🏰', name: '皇家城防修复', desc: '立即恢复城堡 4 点生命并全额修复场上所有受损建筑' }
+    ];
+
+    // ==================== 3. 战场运行时状态 ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let state = {
+      screen: 'lobby', // 'lobby' | 'battle'
+      paused: false,
+      speed: 1,
+      gold: 200,
+      lives: 20,
+      maxLives: 20,
+      wave: 1,
+      maxWaves: 12,
+      selectedCard: null,
+      selectedTowerId: null,
+      activeSkill: null, // 'reinforce' | 'meteor'
+      waveActive: false,
+      waveCountdown: 5.0,
+      waveQueue: [],
+      spawnTimer: 0,
+      portalPulses: [],
+      towers: [],
+      walls: [],
+      enemies: [],
+      projectiles: [],
+      particles: [],
+      floatingTexts: [],
+      workers: [],
+      workerLevel: 1,
+      reinforcements: [],
+      hero: null,
+      cdReinforce: 0,
+      cdMeteor: 0,
+      cdHeroUlt: 0,
+      activeBoons: {},
+      castleShake: 0,
+      killsThisGame: 0,
+      repairsThisGame: 0,
+      tutorialStep: 0
+    };
+
+    // ==================== 4. 辅助工具函数 ====================
+    function addFloatingText(x, y, text, color = '#ffd54f') {
+      state.floatingTexts.push({ x, y, text, color, life: 1.15, maxLife: 1.15 });
+    }
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 25 + Math.random() * 65;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 20,
+          color,
+          size: 2.5 + Math.random() * 3,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    function getMapConfig() {
+      return MAPS[saveData.selectedMap] || MAPS.forest;
+    }
+
+    function getHeroConfig(role) {
+      if (role === 'archmage') {
+        return { role: 'archmage', name: '皇家大魔导', icon: '🔮', maxHp: 210, dmg: 34, range: 115, cooldown: 1.05, speed: 72 };
+      }
+      if (role === 'ranger') {
+        return { role: 'ranger', name: '皇家游侠', icon: '🏹', maxHp: 230, dmg: 30, range: 135, cooldown: 0.78, speed: 78 };
+      }
+      return { role: 'paladin', name: '皇家圣骑士', icon: '🛡️', maxHp: 340, dmg: 26, range: 34, cooldown: 0.95, speed: 72 };
+    }
+
+    // ==================== 5. 关卡初始化与刷怪队列 ====================
+    function initGame() {
+      const mapCfg = getMapConfig();
+      const mode = saveData.selectedMode;
+      const startGoldBonus = saveData.tech.goldStart * 25;
+      const armorBonus = saveData.tech.castleArmor * 2;
+      const hpMult = 1 + (saveData.tech.castleArmor * 0.08);
+
+      state.paused = false;
+      state.speed = 1;
+      state.wave = 1;
+      state.maxWaves = mode === 'endless' ? 999 : 12;
+      state.gold = (mode === 'hardcore' ? 140 : 200) + startGoldBonus;
+      state.maxLives = (mode === 'hardcore' ? 10 : 20) + armorBonus;
+      state.lives = state.maxLives;
+      state.selectedCard = null;
+      state.selectedTowerId = null;
+      state.activeSkill = null;
+      state.waveActive = false;
+      state.waveCountdown = 4.5;
+      state.waveQueue = [];
+      state.portalPulses = [];
+      state.enemies = [];
+      state.projectiles = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      state.reinforcements = [];
+      state.cdReinforce = 0;
+      state.cdMeteor = 0;
+      state.cdHeroUlt = 0;
+      state.activeBoons = {};
+      state.castleShake = 0;
+      state.killsThisGame = 0;
+      state.repairsThisGame = 0;
+      state.workerLevel = 1;
+
+      // 初始化防御塔地基
+      state.towers = mapCfg.pads.map((pad, idx) => ({
+        id: pad.id,
+        x: pad.x,
+        y: pad.y,
+        built: false,
+        type: null,
+        level: 1,
+        spec: null,
+        hp: 0,
+        maxHp: 100,
+        ruined: false,
+        cooldown: 0,
+        targetMode: 'first', // 'first' | 'strong' | 'siege'
+        totalDamage: 0,
+        kills: 0,
+        investedGold: 0,
+        auraTimer: 0
+      }));
+
+      // 残局试炼模式预置两座破损残骸塔增加开局策略感
+      if (mode === 'hardcore' && state.towers.length >= 4) {
+        const t1 = state.towers[2];
+        t1.built = true; t1.type = 'archer'; t1.level = 2; t1.maxHp = 135; t1.hp = 0; t1.ruined = true; t1.investedGold = 110;
+        const t2 = state.towers[3];
+        t2.built = true; t2.type = 'cannon'; t2.level = 1; t2.maxHp = 145; t2.hp = 45; t2.ruined = false; t2.investedGold = 80;
+      }
+
+      // 初始化防线城墙段
+      state.walls = [
+        { id: 'w1', x: 165, y: 635, w: 68, h: 24, hp: Math.round(180 * hpMult), maxHp: Math.round(180 * hpMult), ruined: false },
+        { id: 'w2', x: 270, y: 635, w: 72, h: 24, hp: Math.round(220 * hpMult), maxHp: Math.round(220 * hpMult), ruined: false },
+        { id: 'w3', x: 375, y: 635, w: 68, h: 24, hp: Math.round(180 * hpMult), maxHp: Math.round(180 * hpMult), ruined: false }
+      ];
+
+      // 初始化皇家工匠
+      state.workers = [
+        { id: 1, x: 315, y: 760, homeX: 315, homeY: 760, target: null, hammerPhase: 0 }
+      ];
+
+      // 初始化皇家英雄
+      const hCfg = getHeroConfig(saveData.selectedHero);
+      state.hero = {
+        ...hCfg,
+        hp: hCfg.maxHp,
+        level: 1,
+        xp: 0,
+        maxXp: 100,
+        x: 275,
+        y: 635,
+        tx: 275,
+        ty: 635,
+        cooldownTimer: 0,
+        retreating: false,
+        deadTimer: 0,
+        deathCount: 0,
+        attackAnim: 0
+      };
+
+      prepareWaveQueue(state.wave);
+      updateCardSelectionUI();
+      closeTowerInspector();
+      syncBattleHUD();
+    }
+
+    function prepareWaveQueue(waveNum) {
+      const mapCfg = getMapConfig();
+      const paths = mapCfg.paths;
+      const list = [];
+      const scale = 1 + (waveNum - 1) * 0.24 + (waveNum > 12 ? (waveNum - 12) * 0.18 : 0);
+
+      // 放慢后的魔物移速配置，留足观察与战术反应空间
+      const gobCount = 4 + Math.floor(waveNum * 1.1);
+      for (let i = 0; i < gobCount; i++) {
+        list.push({
+          type: 'goblin',
+          name: '绿哥布林',
+          hp: Math.round(52 * scale),
+          speed: 34 + Math.min(10, waveNum * 0.6),
+          reward: 10,
+          radius: 11,
+          siegeDmg: 7,
+          magicRes: 0
+        });
+      }
+
+      if (waveNum >= 2) {
+        const slimeCount = 2 + Math.floor(waveNum * 0.7);
+        for (let i = 0; i < slimeCount; i++) {
+          list.push({
+            type: 'slime',
+            name: '分裂史莱姆',
+            hp: Math.round(78 * scale),
+            speed: 26 + Math.min(7, waveNum * 0.4),
+            reward: 13,
+            radius: 13,
+            siegeDmg: 8,
+            magicRes: 0.1
+          });
+        }
+      }
+
+      if (waveNum >= 3) {
+        const orcCount = 1 + Math.floor(waveNum * 0.55);
+        for (let i = 0; i < orcCount; i++) {
+          list.push({
+            type: 'orc',
+            name: '重装拆塔兽人',
+            hp: Math.round(165 * scale),
+            speed: 22 + Math.min(6, waveNum * 0.35),
+            reward: 18,
+            radius: 15,
+            siegeDmg: 22,
+            magicRes: 0.1
+          });
+        }
+      }
+
+      if (waveNum >= 5) {
+        const demonCount = Math.floor((waveNum - 3) * 0.55);
+        for (let i = 0; i < demonCount; i++) {
+          list.push({
+            type: 'demon',
+            name: '红角恶魔',
+            hp: Math.round(145 * scale),
+            speed: 31 + Math.min(8, waveNum * 0.45),
+            reward: 20,
+            radius: 14,
+            siegeDmg: 18,
+            magicRes: 0.45
+          });
+        }
+      }
+
+      // 每6波或第12波压轴兽人酋长 BOSS
+      if (waveNum % 6 === 0) {
+        list.push({
+          type: 'boss',
+          name: '兽人酋长 BOSS',
+          hp: Math.round(980 * scale),
+          speed: 17,
+          reward: 95,
+          radius: 22,
+          siegeDmg: 48,
+          magicRes: 0.25,
+          isBoss: true
+        });
+      }
+
+      list.sort(() => Math.random() - 0.5);
+      // 保证 BOSS 在波次末尾压轴出场
+      const bosses = list.filter(x => x.isBoss);
+      const regulars = list.filter(x => !x.isBoss);
+      const finalOrder = [...regulars, ...bosses];
+
+      state.waveQueue = finalOrder.map((item, idx) => ({
+        ...item,
+        maxHp: item.hp,
+        path: paths[idx % paths.length]
+      }));
+      state.spawnTimer = 0.5;
+
+      // 更新顶部波次预告提示
+      const hintEl = document.getElementById('status-hint');
+      if (hintEl) {
+        const bossTag = bosses.length > 0 ? ' ⚠️首领压轴' : '';
+        hintEl.textContent = `第 ${waveNum} 波来袭 (${finalOrder.length} 只魔物${bossTag})`;
+      }
+    }
+
+    function startWaveNow(bonusGold = false) {
+      if (state.waveActive) return;
+      if (state.waveQueue.length === 0) {
+        prepareWaveQueue(state.wave);
+      }
+      state.waveActive = true;
+      if (bonusGold) {
+        const mult = state.activeBoons.royal_tax ? 1.5 : 1;
+        const g = Math.round(15 * mult);
+        state.gold += g;
+        SoundFX.coin();
+        addFloatingText(270, 140, `⚡ 提前出兵 +${g}g`, '#ffd54f');
+      }
+    }
+
+    // ==================== 6. 核心建造、升级、转职与抢修逻辑 ====================
+    function placeTower(pad, typeKey) {
+      const cfg = TOWER_TYPES[typeKey];
+      if (!cfg) return;
+      if (state.gold < cfg.cost) {
+        addFloatingText(pad.x, pad.y - 20, '金币不足!', '#ff8a80');
+        return;
+      }
+      state.gold -= cfg.cost;
+      const hpMult = (1 + saveData.tech.castleArmor * 0.08) * (state.activeBoons.fortified_stone ? 1.35 : 1);
+      pad.built = true;
+      pad.type = typeKey;
+      pad.level = 1;
+      pad.spec = null;
+      pad.maxHp = Math.round(cfg.maxHp * hpMult);
+      pad.hp = pad.maxHp;
+      pad.ruined = false;
+      pad.cooldown = 0.2;
+      pad.investedGold = cfg.cost;
+      pad.totalDamage = 0;
+      pad.kills = 0;
+
+      saveData.quests.builds += 1;
+      persistSave();
+
+      SoundFX.build();
+      spawnParticles(pad.x, pad.y, cfg.color, 12);
+      addFloatingText(pad.x, pad.y - 24, `建造 ${cfg.name} -${cfg.cost}g`, '#ffd54f');
+      state.selectedCard = null;
+      updateCardSelectionUI();
+      if (state.tutorialStep === 1) advanceTutorial(2);
+    }
+
+    function spawnWorker() {
+      state.workers.push({
+        id: state.workers.length + 1,
+        x: 315 + (Math.random() - 0.5) * 24,
+        y: 760 + (Math.random() - 0.5) * 16,
+        homeX: 315,
+        homeY: 760,
+        target: null,
+        hammerPhase: 0
+      });
+    }
+
+    function openTowerInspector(tower) {
+      state.selectedTowerId = tower.id;
+      const panel = document.getElementById('tower-inspector');
+      panel.classList.remove('hidden');
+      refreshTowerInspector();
+    }
+
+    function closeTowerInspector() {
+      state.selectedTowerId = null;
+      document.getElementById('tower-inspector').classList.add('hidden');
+    }
+
+    function refreshTowerInspector() {
+      const t = state.towers.find(x => x.id === state.selectedTowerId);
+      if (!t || !t.built) {
+        closeTowerInspector();
+        return;
+      }
+      const cfg = TOWER_TYPES[t.type];
+      const specName = t.spec === 'A' ? cfg.specA.name.split(' ')[1] : (t.spec === 'B' ? cfg.specB.name.split(' ')[1] : '');
+      document.getElementById('insp-title').textContent = `${specName || cfg.name} Lv.${t.level}`;
+
+      const badge = document.getElementById('insp-state-badge');
+      if (t.ruined) {
+        badge.textContent = '冒烟残骸';
+        badge.className = 'bg-[#c62828] text-white text-[9px] font-black px-1.5 py-0.5 rounded';
+      } else if (t.hp < t.maxHp) {
+        badge.textContent = '受损';
+        badge.className = 'bg-[#ef6c00] text-white text-[9px] font-black px-1.5 py-0.5 rounded';
+      } else {
+        badge.textContent = '完好';
+        badge.className = 'bg-[#2e7d32] text-white text-[9px] font-black px-1.5 py-0.5 rounded';
+      }
+
+      const targetMap = { first: '🎯 最靠前', strong: '💪 血最高', siege: '🔨 拆塔怪' };
+      document.getElementById('btn-insp-target').textContent = targetMap[t.targetMode] || '🎯 最靠前';
+      document.getElementById('insp-stats').textContent = `耐久: ${Math.ceil(t.hp)}/${t.maxHp} • 伤害: ${Math.round(t.totalDamage)} • 击杀: ${t.kills}`;
+
+      const upgBtn = document.getElementById('btn-insp-upgrade');
+      const specPanel = document.getElementById('insp-spec-panel');
+      if (t.level < 3) {
+        const upgCost = t.level === 1 ? 60 : 95;
+        upgBtn.textContent = `⬆️ 升级 (${upgCost}g)`;
+        upgBtn.disabled = false;
+        upgBtn.classList.remove('opacity-50');
+        specPanel.classList.add('hidden');
+      } else if (!t.spec) {
+        upgBtn.textContent = '🌟 待转职';
+        upgBtn.disabled = true;
+        upgBtn.classList.add('opacity-50');
+        specPanel.classList.remove('hidden');
+        document.getElementById('spec-a-name').textContent = cfg.specA.name;
+        document.getElementById('spec-a-desc').textContent = cfg.specA.desc;
+        document.getElementById('spec-b-name').textContent = cfg.specB.name;
+        document.getElementById('spec-b-desc').textContent = cfg.specB.desc;
+      } else {
+        upgBtn.textContent = '👑 已满阶';
+        upgBtn.disabled = true;
+        upgBtn.classList.add('opacity-50');
+        specPanel.classList.add('hidden');
+      }
+
+      const sellRefund = Math.round(t.investedGold * 0.7);
+      document.getElementById('btn-insp-sell').textContent = `💰 拆除 (+${sellRefund}g)`;
+    }
+
+    // ==================== 7. 英雄神罚与战局肉鸽赐福 ====================
+    function castHeroUltimate() {
+      const h = state.hero;
+      if (!h || h.deadTimer > 0) {
+        addFloatingText(270, 520, '英雄阵亡休整中，暂无法释放神罚', '#ff8a80');
+        return;
+      }
+      if (state.cdHeroUlt > 0) {
+        addFloatingText(h.x, h.y - 30, `神罚冷却中 (${Math.ceil(state.cdHeroUlt)}s)`, '#ff8a80');
+        return;
+      }
+      state.cdHeroUlt = 22;
+      h.attackAnim = 0.45;
+      SoundFX.skill();
+      spawnParticles(h.x, h.y, '#ffd54f', 26);
+      addFloatingText(h.x, h.y - 35, '⚡ 皇家英雄神罚!', '#ffd54f');
+
+      for (const e of state.enemies) {
+        if (Math.hypot(e.x - h.x, e.y - h.y) <= 165) {
+          hitEnemy(e, 95 + h.level * 28, true, 'magic', null);
+          e.stunTimer = Math.max(e.stunTimer || 0, 1.3);
+        }
+      }
+    }
+
+    function openBoonDraft() {
+      state.paused = true;
+      const modal = document.getElementById('boon-modal');
+      const box = document.getElementById('boon-options');
+      box.innerHTML = '';
+
+      const available = BOON_POOL.filter(b => !state.activeBoons[b.id] || b.id === 'guardian_shield');
+      const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, 3);
+
+      shuffled.forEach(boon => {
+        const btn = document.createElement('button');
+        btn.className = 'cartoon-btn bg-[#26160c] hover:bg-[#382113] border-2 border-[#ffb300] rounded-2xl p-3 text-left flex items-center gap-3';
+        btn.innerHTML = `
+          <div class="w-11 h-11 rounded-xl bg-[#3e2723] border border-[#ffd54f] flex items-center justify-center text-2xl shrink-0">${boon.icon}</div>
+          <div>
+            <div class="text-[#ffd54f] font-black text-sm">${boon.name}</div>
+            <div class="text-[#ffe0b2] text-[11px] font-bold leading-snug">${boon.desc}</div>
+          </div>
+        `;
+        btn.addEventListener('click', () => {
+          state.activeBoons[boon.id] = true;
+          if (boon.id === 'fortified_stone') {
+            state.towers.forEach(t => { if (t.built) { t.maxHp = Math.round(t.maxHp * 1.35); t.hp = Math.min(t.maxHp, t.hp + 45); } });
+            state.walls.forEach(w => { w.maxHp = Math.round(w.maxHp * 1.35); w.hp = Math.min(w.maxHp, w.hp + 60); });
+          } else if (boon.id === 'hero_vigor' && state.hero) {
+            state.hero.maxHp = Math.round(state.hero.maxHp * 1.35);
+            state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 90);
+          } else if (boon.id === 'guardian_shield') {
+            state.lives = Math.min(state.maxLives, state.lives + 4);
+            state.towers.forEach(t => { if (t.built) { t.hp = t.maxHp; t.ruined = false; } });
+            state.walls.forEach(w => { w.hp = w.maxHp; w.ruined = false; });
+          }
+          SoundFX.win();
+          addFloatingText(270, 440, `获得赐福：${boon.name}!`, '#ffd54f');
+          modal.classList.add('hidden');
+          state.paused = false;
+        });
+        box.appendChild(btn);
+      });
+
+      modal.classList.remove('hidden');
+    }
+
+    // ==================== 8. 战斗受击与击杀结算 ====================
+    function hitEnemy(enemy, rawDmg, isCrit, dmgKind, towerRef) {
+      if (!enemy || enemy.hp <= 0) return;
+      let dmg = rawDmg;
+      if (dmgKind === 'magic' && enemy.magicRes > 0) {
+        dmg = Math.round(dmg * (1 - enemy.magicRes));
+      }
+      if (isCrit) {
+        const critMult = state.activeBoons.sharp_arrows ? 2.2 : 1.75;
+        dmg = Math.round(dmg * critMult);
+      }
+      dmg = Math.max(1, dmg);
+      enemy.hp -= dmg;
+
+      if (towerRef) {
+        towerRef.totalDamage += dmg;
+      }
+
+      if (isCrit) {
+        addFloatingText(enemy.x, enemy.y - 22, `💥-${dmg}`, '#ff5252');
+      }
+
+      if (enemy.hp <= 0) {
+        enemy.hp = 0;
+        const idx = state.enemies.indexOf(enemy);
+        if (idx !== -1) state.enemies.splice(idx, 1);
+
+        if (towerRef) towerRef.kills += 1;
+        state.killsThisGame += 1;
+        saveData.quests.kills += 1;
+
+        const bountyBonus = (state.activeBoons.bounty_hunter && (enemy.type === 'orc' || enemy.type === 'demon' || enemy.isBoss)) ? 6 : 0;
+        const goldGain = enemy.reward + bountyBonus;
+        state.gold += goldGain;
+        SoundFX.coin();
+        spawnParticles(enemy.x, enemy.y - 8, enemy.type === 'slime' ? '#ce93d8' : '#ffd54f', 10);
+        addFloatingText(enemy.x, enemy.y - 16, `+${goldGain}g`, '#ffd54f');
+
+        // 紫史莱姆死亡分裂成 2 只小史莱姆
+        if (enemy.type === 'slime' && !enemy.isMini) {
+          for (let s = 0; s < 2; s++) {
+            const miniHp = Math.round((enemy.maxHp || 70) * 0.38);
+            state.enemies.push({
+              type: 'slime',
+              name: '小史莱姆',
+              isMini: true,
+              hp: miniHp,
+              maxHp: miniHp,
+              speed: enemy.speed + 6,
+              reward: 5,
+              radius: 9,
+              siegeDmg: 4,
+              magicRes: 0,
+              path: enemy.path,
+              segIndex: enemy.segIndex,
+              segT: enemy.segT,
+              x: enemy.x + (s === 0 ? -10 : 10),
+              y: enemy.y + 4,
+              slowTimer: 0,
+              slowFactor: 1,
+              stunTimer: 0,
+              siegeCooldown: 0,
+              siegeAnimTimer: 0,
+              siegeTargetX: enemy.x,
+              siegeTargetY: enemy.y
+            });
+          }
+        }
+
+        // 皇家英雄获取经验升级
+        if (state.hero && state.hero.deadTimer <= 0 && state.hero.level < 5) {
+          state.hero.xp += enemy.isBoss ? 80 : 16;
+          if (state.hero.xp >= state.hero.maxXp) {
+            state.hero.xp -= state.hero.maxXp;
+            state.hero.level += 1;
+            state.hero.maxXp = Math.round(state.hero.maxXp * 1.35);
+            state.hero.maxHp = Math.round(state.hero.maxHp * 1.2);
+            state.hero.hp = state.hero.maxHp;
+            state.hero.dmg = Math.round(state.hero.dmg * 1.22);
+            addFloatingText(state.hero.x, state.hero.y - 32, `🌟 英雄升至 Lv.${state.hero.level}!`, '#69f0ae');
+          }
+        }
+      }
+    }
+
+    // ==================== 9. 主循环逻辑更新 (Update) ====================
+    function update(dt) {
+      if (state.screen !== 'battle' || state.paused) return;
+
+      // 冷却缩减
+      if (state.cdReinforce > 0) state.cdReinforce = Math.max(0, state.cdReinforce - dt);
+      if (state.cdMeteor > 0) state.cdMeteor = Math.max(0, state.cdMeteor - dt);
+      if (state.cdHeroUlt > 0) state.cdHeroUlt = Math.max(0, state.cdHeroUlt - dt);
+      if (state.castleShake > 0) state.castleShake = Math.max(0, state.castleShake - dt);
+
+      // 1. 皇家英雄自动巡逻、10%残血后撤回城堡休整及攻击逻辑
+      const h = state.hero;
+      if (h) {
+        if (h.attackAnim > 0) h.attackAnim = Math.max(0, h.attackAnim - dt);
+        if (h.deadTimer > 0) {
+          h.deadTimer -= dt;
+          if (h.deadTimer <= 0) {
+            h.deadTimer = 0;
+            h.retreating = false;
+            h.hp = h.maxHp;
+            h.x = 275;
+            h.y = 635;
+            spawnParticles(h.x, h.y, '#ffd54f', 18);
+            addFloatingText(h.x, h.y - 28, '👑 皇家英雄重返战场!', '#ffd54f');
+          }
+        } else {
+          // 仅剩 10% 血量时触发撤回城堡休整
+          if (!h.retreating && h.hp < h.maxHp * 0.10) {
+            h.retreating = true;
+            addFloatingText(h.x, h.y - 28, '🛡️ 英雄重伤(<10%)撤回城堡休整', '#4fc3f7');
+          }
+
+          if (h.retreating) {
+            h.tx = 355;
+            h.ty = 775;
+          } else if (state.enemies.length > 0) {
+            const frontEnemy = [...state.enemies].sort((a, b) => (b.segIndex + b.segT) - (a.segIndex + a.segT))[0];
+            h.tx = frontEnemy.x;
+            h.ty = frontEnemy.y;
+          } else {
+            h.tx = 275;
+            h.ty = 635;
+          }
+
+          const dx = h.tx - h.x;
+          const dy = h.ty - h.y;
+          const dist = Math.hypot(dx, dy);
+          const stopDist = h.retreating ? 10 : (h.role === 'paladin' ? 22 : 85);
+          if (dist > stopDist) {
+            const ang = Math.atan2(dy, dx);
+            h.x += Math.cos(ang) * h.speed * dt;
+            h.y += Math.sin(ang) * h.speed * dt;
+          }
+
+          // 必须真正回到主城堡休整点(<24px)才开始缓慢回血；跑路途中不回血
+          const atCastleRest = Math.hypot(h.x - 355, h.y - 775) <= 24;
+          if (h.retreating) {
+            if (atCastleRest) {
+              const restRegen = (h.maxHp * 0.072) * (state.activeBoons.hero_vigor ? 1.45 : 1);
+              h.hp = Math.min(h.maxHp, h.hp + restRegen * dt);
+              if (h.hp >= h.maxHp * 0.92) {
+                h.retreating = false;
+                addFloatingText(h.x, h.y - 28, '⚔️ 英雄休整完毕重返前线!', '#69f0ae');
+              }
+            }
+          } else if (h.hp < h.maxHp && state.enemies.length === 0) {
+            const idleRegen = 3.0 * (state.activeBoons.hero_vigor ? 1.5 : 1);
+            h.hp = Math.min(h.maxHp, h.hp + idleRegen * dt);
+          }
+
+          // 英雄攻击逻辑（未处于撤退状态时主动打击范围内魔物）
+          h.cooldownTimer -= dt;
+          if (!h.retreating && h.cooldownTimer <= 0 && state.enemies.length > 0) {
+            let target = null;
+            let bestDist = h.range + 16;
+            for (const e of state.enemies) {
+              const d = Math.hypot(e.x - h.x, e.y - h.y);
+              if (d <= bestDist) {
+                bestDist = d;
+                target = e;
+              }
+            }
+            if (target) {
+              h.cooldownTimer = h.cooldown;
+              h.attackAnim = 0.28;
+              if (h.role === 'paladin') {
+                SoundFX.hammer();
+                spawnParticles(target.x, target.y - 8, '#ffd54f', 6);
+                hitEnemy(target, h.dmg, Math.random() < 0.2, 'phys', null);
+              } else {
+                SoundFX.magic();
+                state.projectiles.push({
+                  x: h.x, y: h.y - 12,
+                  tx: target.x, ty: target.y - 8,
+                  target,
+                  speed: 280,
+                  damage: h.dmg,
+                  color: h.role === 'archmage' ? '#ce93d8' : '#fff59d',
+                  splash: h.role === 'archmage' ? 36 : 0,
+                  isCrit: h.role === 'ranger' && Math.random() < 0.35,
+                  dmgKind: h.role === 'archmage' ? 'magic' : 'phys',
+                  life: 1.5
+                });
+              }
+            }
+          }
+        }
+      }
+
+      // 2. 皇家援军骑士更新
+      for (let i = state.reinforcements.length - 1; i >= 0; i--) {
+        const r = state.reinforcements[i];
+        r.life -= dt;
+        if (r.attackAnim > 0) r.attackAnim = Math.max(0, r.attackAnim - dt);
+        if (r.life <= 0 || r.hp <= 0) {
+          spawnParticles(r.x, r.y, '#90caf9', 8);
+          state.reinforcements.splice(i, 1);
+          continue;
+        }
+        // 寻找附近怪物阻击
+        let near = null;
+        let minD = 95;
+        for (const e of state.enemies) {
+          const d = Math.hypot(e.x - r.x, e.y - r.y);
+          if (d < minD) { minD = d; near = e; }
+        }
+        if (near) {
+          if (minD > 20) {
+            const ang = Math.atan2(near.y - r.y, near.x - r.x);
+            r.x += Math.cos(ang) * 58 * dt;
+            r.y += Math.sin(ang) * 58 * dt;
+          } else {
+            r.cooldown -= dt;
+            if (r.cooldown <= 0) {
+              r.cooldown = 1.05;
+              r.attackAnim = 0.25;
+              hitEnemy(near, 18, false, 'phys', null);
+            }
+          }
+        }
+      }
+
+      // 3. 波次刷怪与波次间隙倒计时
+      if (state.waveActive) {
+        if (state.waveQueue.length > 0) {
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            const next = state.waveQueue.shift();
+            const p0 = next.path[0];
+            state.enemies.push({
+              ...next,
+              maxHp: next.maxHp || next.hp,
+              id: Math.random(),
+              x: p0.x,
+              y: p0.y,
+              segIndex: 0,
+              segT: 0,
+              slowTimer: 0,
+              slowFactor: 1,
+              stunTimer: 0,
+              siegeCooldown: 0,
+              siegeAnimTimer: 0,
+              siegeTargetX: p0.x,
+              siegeTargetY: p0.y
+            });
+            state.portalPulses.push({ x: p0.x, y: p0.y, r: 8, maxR: 38, life: 0.45, color: next.isBoss ? '#ff5252' : '#ce93d8' });
+            state.spawnTimer = next.isBoss ? 1.4 : 0.95;
+          }
+        } else if (state.enemies.length === 0) {
+          // 本波清空
+          state.waveActive = false;
+          const mult = state.activeBoons.royal_tax ? 1.5 : 1;
+          const clearBonus = Math.round((25 + state.wave * 4) * mult);
+          state.gold += clearBonus;
+          SoundFX.coin();
+          addFloatingText(270, 320, `🎉 第 ${state.wave} 波守卫成功 +${clearBonus}g`, '#69f0ae');
+
+          if (state.wave >= state.maxWaves && saveData.selectedMode !== 'endless') {
+            endGame(true);
+            return;
+          }
+
+          // 每 3 波弹出肉鸽赐福三选一
+          if (state.wave % 3 === 0) {
+            openBoonDraft();
+          }
+
+          state.wave += 1;
+          state.waveCountdown = 6.5;
+          prepareWaveQueue(state.wave);
+        }
+      } else {
+        state.waveCountdown -= dt;
+        const hintEl = document.getElementById('status-hint');
+        if (hintEl && state.waveCountdown > 0) {
+          hintEl.textContent = `下一波倒计时 ${state.waveCountdown.toFixed(1)}s（点右上⚡出兵 +15g）`;
+        }
+        if (state.waveCountdown <= 0) {
+          startWaveNow(false);
+        }
+      }
+
+      // 传送门涟漪更新
+      for (let i = state.portalPulses.length - 1; i >= 0; i--) {
+        const pp = state.portalPulses[i];
+        pp.life -= dt;
+        pp.r += 65 * dt;
+        if (pp.life <= 0) state.portalPulses.splice(i, 1);
+      }
+
+      // 4. 魔物行进、拦阻交战、拆塔与拆城堡动作更新
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        if (e.siegeAnimTimer > 0) e.siegeAnimTimer = Math.max(0, e.siegeAnimTimer - dt);
+        if (e.slowTimer > 0) {
+          e.slowTimer -= dt;
+          if (e.slowTimer <= 0) e.slowFactor = 1;
+        }
+        if (e.stunTimer > 0) {
+          e.stunTimer -= dt;
+          continue;
+        }
+
+        e.siegeCooldown = Math.max(0, e.siegeCooldown - dt);
+
+        // 检查是否被皇家英雄或援军骑士拦截近战
+        let blocker = null;
+        if (h && h.deadTimer <= 0 && !h.retreating && h.role === 'paladin' && Math.hypot(h.x - e.x, h.y - e.y) < 28) {
+          blocker = h;
+        } else {
+          blocker = state.reinforcements.find(r => Math.hypot(r.x - e.x, r.y - e.y) < 26);
+        }
+
+        if (blocker) {
+          if (e.siegeCooldown <= 0) {
+            e.siegeCooldown = 1.15;
+            e.siegeAnimTimer = 0.34;
+            e.siegeAnimDur = 0.34;
+            e.siegeTargetX = blocker.x;
+            e.siegeTargetY = blocker.y;
+            blocker.hp -= Math.max(4, Math.round(e.siegeDmg * 0.75));
+            spawnParticles(blocker.x, blocker.y - 10, '#ff8a80', 5);
+            if (blocker === h && h.hp <= 0) {
+              h.hp = 0;
+              h.deathCount += 1;
+              h.deadTimer = 20 + (h.deathCount - 1) * 6;
+              addFloatingText(h.x, h.y - 25, `💀 英雄力竭 (${h.deadTimer}s后复活)`, '#ff5252');
+            }
+          }
+          continue;
+        }
+
+        // 检查前方是否有未倒塌的防线城墙阻挡
+        const hitWall = state.walls.find(w => !w.ruined && Math.abs(e.x - w.x) < 38 && Math.abs(e.y - w.y) < 20);
+        if (hitWall) {
+          if (e.siegeCooldown <= 0) {
+            e.siegeCooldown = 1.15;
+            e.siegeAnimTimer = 0.36;
+            e.siegeAnimDur = 0.36;
+            e.siegeTargetX = hitWall.x;
+            e.siegeTargetY = hitWall.y;
+            hitWall.hp -= e.siegeDmg;
+            SoundFX.siegeHit();
+            spawnParticles(hitWall.x, hitWall.y - 6, '#d7ccc8', 7);
+            if (hitWall.hp <= 0) {
+              hitWall.hp = 0;
+              hitWall.ruined = true;
+              addFloatingText(hitWall.x, hitWall.y - 20, '💥 城墙被砸毁!', '#ff8a80');
+              if (state.activeBoons.wreck_nova) triggerWreckNova(hitWall.x, hitWall.y);
+            }
+          }
+          continue;
+        }
+
+        // 检查路过附近完好防御塔时的拆塔攻击动作
+        const nearTower = state.towers.find(t => t.built && !t.ruined && Math.hypot(t.x - e.x, t.y - e.y) < 58);
+        if (nearTower && e.siegeCooldown <= 0) {
+          e.siegeCooldown = e.siegeDmg >= 16 ? 1.35 : 2.1;
+          e.siegeAnimTimer = 0.36;
+          e.siegeAnimDur = 0.36;
+          e.siegeTargetX = nearTower.x;
+          e.siegeTargetY = nearTower.y;
+          nearTower.hp -= e.siegeDmg;
+          SoundFX.siegeHit();
+          spawnParticles(nearTower.x, nearTower.y - 12, '#ffcc80', 6);
+          if (nearTower.hp <= 0) {
+            nearTower.hp = 0;
+            nearTower.ruined = true;
+            addFloatingText(nearTower.x, nearTower.y - 26, `🔥 ${TOWER_TYPES[nearTower.type].name}被打爆成残骸!`, '#ff5252');
+            if (state.activeBoons.wreck_nova) triggerWreckNova(nearTower.x, nearTower.y);
+            if (state.selectedTowerId === nearTower.id) refreshTowerInspector();
+          }
+          // 重装拆塔怪与BOSS会停步猛砸防御塔，普通小怪边走边挥砸
+          if (e.siegeDmg >= 16 && !nearTower.ruined) {
+            continue;
+          }
+        }
+
+        // 沿路径推进
+        const pA = e.path[e.segIndex];
+        const pB = e.path[e.segIndex + 1];
+        if (!pB) {
+          // 抵达主城堡大门前：触发砸城堡动作并扣除生命
+          e.siegeAnimTimer = 0.4;
+          e.siegeAnimDur = 0.4;
+          e.siegeTargetX = 355;
+          e.siegeTargetY = 775;
+          SoundFX.siegeHit();
+          spawnParticles(355, 768, '#ff8a80', 14);
+          state.castleShake = 0.35;
+          const lifeLoss = e.isBoss ? 5 : 1;
+          state.lives = Math.max(0, state.lives - lifeLoss);
+          addFloatingText(355, 745, `🏰 城堡遭重砸 -${lifeLoss}❤️`, '#ff5252');
+          state.enemies.splice(i, 1);
+          if (state.lives <= 0) {
+            endGame(false);
+            return;
+          }
+          continue;
+        }
+
+        const segLen = Math.hypot(pB.x - pA.x, pB.y - pA.y) || 1;
+        const bridgeSlow = (state.activeBoons.frost_aura && e.y > 470 && e.y < 640) ? 0.8 : 1;
+        const moveSpd = e.speed * e.slowFactor * bridgeSlow;
+        e.segT += (moveSpd * dt) / segLen;
+
+        if (e.segT >= 1) {
+          e.segIndex += 1;
+          e.segT = 0;
+        } else {
+          e.x = pA.x + (pB.x - pA.x) * e.segT;
+          e.y = pA.y + (pB.y - pA.y) * e.segT;
+        }
+      }
+
+      // 5. 防御塔索敌与开火逻辑
+      const techDmgMult = 1 + saveData.tech.towerDmg * 0.1;
+      const boonRapidMult = state.activeBoons.rapid_reload ? 0.82 : 1;
+
+      for (const t of state.towers) {
+        if (!t.built || t.ruined) continue;
+        const cfg = TOWER_TYPES[t.type];
+        const specData = t.spec === 'A' ? cfg.specA : (t.spec === 'B' ? cfg.specB : null);
+
+        // 检查周围是否有蓝水晶塔提供攻速光环
+        let crystalBoost = 1;
+        for (const other of state.towers) {
+          if (other !== t && other.built && !other.ruined && other.type === 'crystal') {
+            if (Math.hypot(other.x - t.x, other.y - t.y) <= 150) {
+              crystalBoost = other.spec === 'A' ? 0.72 : 0.82;
+              break;
+            }
+          }
+        }
+
+        // 圣光增幅水晶塔持续缓慢修复周围友军建筑
+        if (t.type === 'crystal' && t.spec === 'A') {
+          t.auraTimer += dt;
+          if (t.auraTimer >= 1.5) {
+            t.auraTimer = 0;
+            for (const ally of state.towers) {
+              if (ally.built && !ally.ruined && ally.hp < ally.maxHp && Math.hypot(ally.x - t.x, ally.y - t.y) <= 155) {
+                ally.hp = Math.min(ally.maxHp, ally.hp + 8);
+              }
+            }
+          }
+        }
+
+        t.cooldown -= dt;
+        if (t.cooldown > 0) continue;
+
+        const range = (specData?.range || cfg.range) + (t.level - 1) * 10;
+        const candidates = state.enemies.filter(e => e.hp > 0 && Math.hypot(e.x - t.x, e.y - t.y) <= range);
+        if (candidates.length === 0) continue;
+
+        // 按索敌策略排序
+        if (t.targetMode === 'strong') {
+          candidates.sort((a, b) => b.hp - a.hp);
+        } else if (t.targetMode === 'siege') {
+          candidates.sort((a, b) => b.siegeDmg - a.siegeDmg);
+        } else {
+          candidates.sort((a, b) => (b.segIndex + b.segT) - (a.segIndex + a.segT));
+        }
+
+        const target = candidates[0];
+        const baseCd = (specData?.cooldown || cfg.cooldown) * Math.pow(0.92, t.level - 1);
+        t.cooldown = baseCd * crystalBoost * boonRapidMult;
+
+        const baseDmg = (specData?.damage || cfg.damage) * (1 + (t.level - 1) * 0.35) * techDmgMult;
+        const critChance = (specData?.crit || 0) + (t.type === 'archer' && state.activeBoons.sharp_arrows ? 0.2 : 0);
+        const isCrit = Math.random() < critChance;
+        const splashRadius = (specData?.splash || cfg.splash || 0) * (t.type === 'cannon' && state.activeBoons.blast_radius ? 1.3 : 1);
+        const dmgBonus = (t.type === 'cannon' && state.activeBoons.blast_radius) ? 1.25 : 1;
+        const chainCount = (specData?.chain || 0) + ((t.type === 'mage' || t.type === 'crystal') && state.activeBoons.arcane_chain ? 1 : 0);
+
+        const fireShot = (tgt, offsetX = 0) => {
+          state.projectiles.push({
+            x: t.x + offsetX,
+            y: t.y - 26,
+            tx: tgt.x,
+            ty: tgt.y - 8,
+            target: tgt,
+            speed: t.type === 'cannon' ? 235 : 320,
+            damage: Math.round(baseDmg * dmgBonus),
+            color: cfg.color,
+            splash: splashRadius,
+            slow: specData?.slow || cfg.slow || 0,
+            stun: specData?.stun || 0,
+            chain: chainCount,
+            isCrit,
+            dmgKind: cfg.dmgKind,
+            towerRef: t,
+            life: 1.6
+          });
+        };
+
+        fireShot(target, 0);
+        if (specData?.doubleShot) {
+          const second = candidates[1] || target;
+          fireShot(second, 8);
+        }
+
+        if (t.type === 'archer') SoundFX.shoot();
+        else if (t.type === 'cannon') SoundFX.cannon();
+        else SoundFX.magic();
+      }
+
+      // 6. 投射物飞行与命中判定
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const p = state.projectiles[i];
+        p.life -= dt;
+        if (p.target && p.target.hp > 0) {
+          p.tx = p.target.x;
+          p.ty = p.target.y - 8;
+        }
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 14 && p.life > 0) {
+          const ang = Math.atan2(dy, dx);
+          p.x += Math.cos(ang) * p.speed * dt;
+          p.y += Math.sin(ang) * p.speed * dt;
+        } else {
+          if (p.splash > 0) {
+            spawnParticles(p.tx, p.ty, '#ff7043', 14);
+            const inRange = state.enemies.filter(e => e.hp > 0 && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash);
+            for (const e of inRange) {
+              if (p.stun) e.stunTimer = Math.max(e.stunTimer || 0, p.stun);
+              hitEnemy(e, p.damage, p.isCrit, p.dmgKind, p.towerRef);
+            }
+          } else {
+            const hitTarget = (p.target && p.target.hp > 0)
+              ? p.target
+              : state.enemies.find(e => e.hp > 0 && Math.hypot(e.x - p.tx, e.y - p.ty) < 32);
+            if (hitTarget && hitTarget.hp > 0) {
+              if (p.slow) {
+                hitTarget.slowTimer = Math.max(hitTarget.slowTimer || 0, 2.4);
+                hitTarget.slowFactor = Math.min(hitTarget.slowFactor || 1, p.slow);
+              }
+              hitEnemy(hitTarget, p.damage, p.isCrit, p.dmgKind, p.towerRef);
+              if (p.chain > 0) {
+                const extras = state.enemies.filter(e => e !== hitTarget && e.hp > 0 && Math.hypot(e.x - p.tx, e.y - p.ty) < 90).slice(0, p.chain);
+                for (const ex of extras) {
+                  spawnParticles(ex.x, ex.y - 10, '#e040fb', 6);
+                  hitEnemy(ex, Math.round(p.damage * 0.7), false, 'magic', p.towerRef);
+                }
+              }
+            }
+          }
+          state.projectiles.splice(i, 1);
+        }
+      }
+
+      // 7. 皇家工匠自动寻找残骸/受损建筑并抢修
+      const workerMoveSpd = (78 + (state.workerLevel - 1) * 18) * (state.activeBoons.master_smith ? 1.45 : 1);
+      const repairRate = (26 + (state.workerLevel - 1) * 10 + saveData.tech.repairSpeed * 8) * (state.activeBoons.master_smith ? 1.45 : 1);
+
+      for (const w of state.workers) {
+        if (w.target && w.target.hp >= w.target.maxHp) {
+          w.target.ruined = false;
+          w.target = null;
+        }
+        if (!w.target) {
+          // 优先修理残骸，其次修理受损建筑
+          const ruinedTower = state.towers.find(t => t.built && t.ruined);
+          const ruinedWall = state.walls.find(wl => wl.ruined);
+          const damagedTower = state.towers.find(t => t.built && t.hp < t.maxHp);
+          const damagedWall = state.walls.find(wl => wl.hp < wl.maxHp);
+          w.target = ruinedTower || ruinedWall || damagedTower || damagedWall || null;
+        }
+
+        if (w.target) {
+          const dx = w.target.x - w.x;
+          const dy = (w.target.y + 8) - w.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 16) {
+            const ang = Math.atan2(dy, dx);
+            w.x += Math.cos(ang) * workerMoveSpd * dt;
+            w.y += Math.sin(ang) * workerMoveSpd * dt;
+          } else {
+            w.hammerPhase += dt * 12;
+            w.target.hp = Math.min(w.target.maxHp, w.target.hp + repairRate * dt);
+            if (Math.random() < dt * 4) {
+              spawnParticles(w.target.x, w.target.y - 10, '#ffd54f', 2);
+            }
+            if (w.target.hp >= w.target.maxHp) {
+              w.target.hp = w.target.maxHp;
+              w.target.ruined = false;
+              state.repairsThisGame += 1;
+              saveData.quests.repairs += 1;
+              SoundFX.build();
+              addFloatingText(w.target.x, w.target.y - 24, '🔨 抢修完成!', '#69f0ae');
+              if (state.selectedTowerId === w.target.id) refreshTowerInspector();
+              w.target = null;
+            }
+          }
+        } else {
+          // 返回工匠营地待命
+          const dx = w.homeX - w.x;
+          const dy = w.homeY - w.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 8) {
+            const ang = Math.atan2(dy, dx);
+            w.x += Math.cos(ang) * workerMoveSpd * dt;
+            w.y += Math.sin(ang) * workerMoveSpd * dt;
+          }
+        }
+      }
+
+      // 8. 粒子与飘字更新
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 90 * dt;
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.life -= dt;
+        ft.y -= 26 * dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      syncBattleHUD();
+    }
+
+    function triggerWreckNova(x, y) {
+      spawnParticles(x, y, '#ff7043', 22);
+      addFloatingText(x, y - 30, '💥 残骸爆破冲击!', '#ffab40');
+      for (const e of state.enemies) {
+        if (Math.hypot(e.x - x, e.y - y) <= 115) {
+          e.stunTimer = Math.max(e.stunTimer || 0, 1.5);
+          hitEnemy(e, 65, false, 'magic', null);
+        }
+      }
+    }
+
+    // ==================== 10. 2.5D 等距手绘风全场景渲染 (Render) ====================
+    function render() {
+      ctx.save();
+      if (state.castleShake > 0) {
+        ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+      }
+
+      const mapCfg = getMapConfig();
+
+      // 1. 草地背景渐变与地块网格质感
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, mapCfg.bgTop);
+      bgGrad.addColorStop(1, mapCfg.bgBot);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 柔和草丛色块纹理
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      for (let gx = 20; gx < W; gx += 72) {
+        for (let gy = 80; gy < H - 80; gy += 72) {
+          ctx.beginPath();
+          ctx.ellipse(gx, gy, 24, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. 道路、河流与木桥渲染
+      drawRoadsAndRiver(mapCfg);
+
+      // 3. 场景环境装饰（松树、巨石簇、木栅栏）
+      drawEnvironmentProps(mapCfg);
+
+      // 4. 顶部魔物传送门
+      drawPortals(mapCfg);
+
+      // 5. 主防线城墙与底部主城堡
+      drawFortressWallAndCastle();
+
+      // 6. 建筑地基与已建防御塔（含冒烟残骸态）
+      for (const t of state.towers) {
+        drawTowerPadOrEntity(t);
+      }
+
+      // 7. 皇家援军骑士、皇家英雄与魔物军团（按 Y 轴深度排序实现 2.5D 遮挡）
+      const entities = [];
+      for (const e of state.enemies) entities.push({ kind: 'enemy', y: e.y, obj: e });
+      for (const r of state.reinforcements) entities.push({ kind: 'reinforce', y: r.y, obj: r });
+      if (state.hero && state.hero.deadTimer <= 0) entities.push({ kind: 'hero', y: state.hero.y, obj: state.hero });
+      for (const w of state.workers) entities.push({ kind: 'worker', y: w.y, obj: w });
+
+      entities.sort((a, b) => a.y - b.y);
+      for (const item of entities) {
+        if (item.kind === 'enemy') drawEnemy(item.obj);
+        else if (item.kind === 'reinforce') drawReinforcement(item.obj);
+        else if (item.kind === 'hero') drawRoyalHero(item.obj);
+        else if (item.kind === 'worker') drawWorker(item.obj);
+      }
+
+      // 8. 投射物、粒子特效与战斗飘字
+      drawProjectilesAndEffects();
+
+      ctx.restore();
+    }
+
+    function drawRoadsAndRiver(mapCfg) {
+      // 横贯中下部的护城河
+      ctx.fillStyle = mapCfg.riverColor;
+      ctx.fillRect(0, 565, W, 38);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 571, W, 5);
+      // 河中踏脚石
+      ctx.fillStyle = '#90a4ae';
+      [65, 195, 345, 475].forEach(rx => {
+        ctx.beginPath();
+        ctx.ellipse(rx, 584, 11, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 绘制所有路径
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (const path of mapCfg.paths) {
+        ctx.strokeStyle = mapCfg.roadBorder;
+        ctx.lineWidth = 44;
+        ctx.beginPath();
+        path.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+
+        ctx.strokeStyle = mapCfg.roadColor;
+        ctx.lineWidth = 36;
+        ctx.beginPath();
+        path.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+      }
+
+      // 跨河木桥
+      ctx.fillStyle = '#8d6e63';
+      ctx.strokeStyle = '#3e2723';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(242, 558, 56, 52, 6);
+      ctx.fill();
+      ctx.stroke();
+      for (let by = 566; by <= 602; by += 9) {
+        ctx.beginPath();
+        ctx.moveTo(245, by);
+        ctx.lineTo(295, by);
+        ctx.stroke();
+      }
+    }
+
+    function drawEnvironmentProps(mapCfg) {
+      // 松树群
+      const trees = [
+        { x: 42, y: 175 }, { x: 498, y: 185 }, { x: 48, y: 420 },
+        { x: 495, y: 435 }, { x: 52, y: 745 }, { x: 490, y: 740 }
+      ];
+      for (const tr of trees) {
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(tr.x, tr.y + 14, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#5d4037';
+        ctx.fillRect(tr.x - 4, tr.y, 8, 14);
+
+        const leafColors = mapCfg.id === 'glacier' ? ['#b3e5fc', '#81d4fa'] : ['#2e7d32', '#43a047'];
+        ctx.fillStyle = leafColors[0];
+        ctx.beginPath();
+        ctx.moveTo(tr.x, tr.y - 28);
+        ctx.lineTo(tr.x - 18, tr.y + 4);
+        ctx.lineTo(tr.x + 18, tr.y + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = leafColors[1];
+        ctx.beginPath();
+        ctx.moveTo(tr.x, tr.y - 40);
+        ctx.lineTo(tr.x - 14, tr.y - 12);
+        ctx.lineTo(tr.x + 14, tr.y - 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 灰色巨石簇
+      const rocks = [{ x: 268, y: 120 }, { x: 75, y: 615 }, { x: 465, y: 615 }];
+      for (const rk of rocks) {
+        ctx.fillStyle = '#78909c';
+        ctx.strokeStyle = '#37474f';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(rk.x, rk.y, 15, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#90a4ae';
+        ctx.beginPath();
+        ctx.ellipse(rk.x + 10, rk.y + 3, 9, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 四组木栅栏装饰
+      const fences = [{ x: 105, y: 480 }, { x: 435, y: 480 }, { x: 110, y: 670 }, { x: 435, y: 670 }];
+      ctx.strokeStyle = '#4e342e';
+      ctx.fillStyle = '#8d6e63';
+      ctx.lineWidth = 1.5;
+      for (const fn of fences) {
+        ctx.fillRect(fn.x - 18, fn.y - 4, 36, 4);
+        for (let px = -14; px <= 14; px += 14) {
+          ctx.fillRect(fn.x + px - 2, fn.y - 10, 4, 14);
+          ctx.strokeRect(fn.x + px - 2, fn.y - 10, 4, 14);
+        }
+      }
+    }
+
+    function drawPortals(mapCfg) {
+      const portals = mapCfg.paths.map(p => p[0]);
+      for (const pt of portals) {
+        ctx.save();
+        ctx.translate(pt.x, pt.y);
+        // 石质拱门
+        ctx.fillStyle = '#455a64';
+        ctx.strokeStyle = '#263238';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, Math.PI, 0);
+        ctx.lineTo(24, 14);
+        ctx.lineTo(-24, 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 旋涡传送阵
+        const grad = ctx.createRadialGradient(0, 2, 2, 0, 2, 18);
+        grad.addColorStop(0, '#e040fb');
+        grad.addColorStop(1, '#4a148c');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 15, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const pp of state.portalPulses) {
+        ctx.save();
+        ctx.strokeStyle = pp.color;
+        ctx.globalAlpha = Math.max(0, pp.life / 0.45);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(pp.x, pp.y + 3, pp.r, pp.r * 0.65, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawFortressWallAndCastle() {
+      // 防线石墙段
+      for (const w of state.walls) {
+        ctx.save();
+        ctx.translate(w.x, w.y);
+        if (w.ruined) {
+          ctx.fillStyle = '#4e342e';
+          ctx.strokeStyle = '#26160c';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 28, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#90a4ae';
+          ctx.strokeStyle = '#37474f';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.roundRect(-w.w / 2, -w.h / 2, w.w, w.h, 5);
+          ctx.fill();
+          ctx.stroke();
+          drawMiniHealthBar(0, -18, w.hp, w.maxHp, '#69f0ae', 38);
+        }
+        ctx.restore();
+      }
+
+      // 底部主城堡要塞
+      ctx.save();
+      ctx.translate(355, 795);
+
+      // 城堡底座阴影
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 74, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 两侧蓝色尖顶主塔与蓝水晶哨塔
+      const towers = [-42, 42];
+      for (const tx of towers) {
+        ctx.fillStyle = '#cfd8dc';
+        ctx.strokeStyle = '#37474f';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(tx - 14, -34, 28, 44);
+        ctx.strokeRect(tx - 14, -34, 28, 44);
+
+        ctx.fillStyle = '#1e88e5';
+        ctx.beginPath();
+        ctx.moveTo(tx, -62);
+        ctx.lineTo(tx - 18, -32);
+        ctx.lineTo(tx + 18, -32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 哨塔发光蓝水晶
+        ctx.fillStyle = '#80d8ff';
+        ctx.beginPath();
+        ctx.arc(tx, -66, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 中央主城楼与铁栅栏大门
+      ctx.fillStyle = '#eceff1';
+      ctx.strokeStyle = '#263238';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-30, -44, 60, 56);
+      ctx.strokeRect(-30, -44, 60, 56);
+
+      ctx.fillStyle = '#1565c0';
+      ctx.beginPath();
+      ctx.moveTo(0, -78);
+      ctx.lineTo(-34, -42);
+      ctx.lineTo(34, -42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 城门拱洞
+      ctx.fillStyle = '#3e2723';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, Math.PI, 0);
+      ctx.lineTo(13, 12);
+      ctx.lineTo(-13, 12);
+      ctx.closePath();
+      ctx.fill();
+
+      // 右侧皇家工匠帐篷营地
+      ctx.fillStyle = '#ffb300';
+      ctx.strokeStyle = '#4e342e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-78, -28);
+      ctx.lineTo(-98, -4);
+      ctx.lineTo(-58, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawTowerPadOrEntity(t) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+
+      // 选中防御塔时绘制射程圈
+      if (state.selectedTowerId === t.id && t.built) {
+        const cfg = TOWER_TYPES[t.type];
+        const specData = t.spec === 'A' ? cfg.specA : (t.spec === 'B' ? cfg.specB : null);
+        const r = (specData?.range || cfg.range) + (t.level - 1) * 10;
+        ctx.fillStyle = 'rgba(255, 213, 79, 0.14)';
+        ctx.strokeStyle = 'rgba(255, 213, 79, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 空地基（选中建造卡牌时闪烁高亮）
+      if (!t.built) {
+        const highlight = !!state.selectedCard;
+        ctx.fillStyle = highlight ? 'rgba(255, 238, 88, 0.35)' : 'rgba(62, 39, 35, 0.42)';
+        ctx.strokeStyle = highlight ? '#ffd54f' : '#a1887f';
+        ctx.lineWidth = highlight ? 3 : 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 24, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = highlight ? '#fff59d' : '#ffe0b2';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('+', 0, 8);
+        ctx.restore();
+        return;
+      }
+
+      // 残骸状态（冒烟焦黑木架，等待工匠抢修）
+      if (t.ruined) {
+        ctx.fillStyle = '#3e2723';
+        ctx.strokeStyle = '#1b0f0a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 4, 25, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 断裂焦木桩
+        ctx.strokeStyle = '#5d4037';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-10, 4); ctx.lineTo(-6, -14);
+        ctx.moveTo(9, 4); ctx.lineTo(14, -10);
+        ctx.stroke();
+
+        // 抢修进度条与扳手提示
+        drawMiniHealthBar(0, -24, t.hp, t.maxHp, '#ffb300', 34);
+        ctx.font = '12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🔥', 0, -30);
+        ctx.restore();
+        return;
+      }
+
+      // 完好防御塔绘制
+      const cfg = TOWER_TYPES[t.type];
+      // 塔基石台
+      ctx.fillStyle = '#78909c';
+      ctx.strokeStyle = '#263238';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 24, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 塔身高度随等级提升
+      const bodyH = 22 + t.level * 5;
+      ctx.fillStyle = cfg.color;
+      ctx.beginPath();
+      ctx.roundRect(-15, -bodyH, 30, bodyH + 4, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // 顶部兵种特征造型
+      if (t.type === 'archer') {
+        ctx.fillStyle = '#d84315';
+        ctx.beginPath();
+        ctx.moveTo(0, -bodyH - 16);
+        ctx.lineTo(-19, -bodyH + 2);
+        ctx.lineTo(19, -bodyH + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (t.type === 'cannon') {
+        ctx.fillStyle = '#37474f';
+        ctx.beginPath();
+        ctx.arc(0, -bodyH - 2, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (t.type === 'mage') {
+        ctx.fillStyle = '#6a1b9a';
+        ctx.beginPath();
+        ctx.moveTo(0, -bodyH - 20);
+        ctx.lineTo(-14, -bodyH + 2);
+        ctx.lineTo(14, -bodyH + 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ea80fc';
+        ctx.beginPath();
+        ctx.arc(0, -bodyH - 22, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (t.type === 'crystal') {
+        ctx.fillStyle = '#80d8ff';
+        ctx.beginPath();
+        ctx.moveTo(0, -bodyH - 22);
+        ctx.lineTo(-10, -bodyH - 4);
+        ctx.lineTo(0, -bodyH + 6);
+        ctx.lineTo(10, -bodyH - 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 等级星标与血条
+      ctx.fillStyle = '#ffd54f';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('★'.repeat(t.level), 0, 16);
+
+      if (t.hp < t.maxHp) {
+        drawMiniHealthBar(0, -bodyH - 26, t.hp, t.maxHp, t.hp < t.maxHp * 0.45 ? '#ff5252' : '#69f0ae', 32);
+      }
+
+      ctx.restore();
+    }
+
+    // ==================== 魔物精灵动画（上传素材切分为部件 + 程序化骨骼动画） ====================
+    // 图集为 6 帧 96x96：0 左腿 1 右腿 2 颈部补片 3 身体 4 头部 5 武器（刀刃 + 护手）
+    const SPRITE_FRAME = 96;
+    const SPRITE_ANCHOR = { x: 45, y: 93 };        // 脚底中心
+    const SPRITE_HEAD_PIVOT = { x: 44, y: 46 };    // 颈部
+    const SPRITE_WEAPON_PIVOT = { x: 68, y: 54 };  // 刀柄与护手交界
+    // 不同魔物沿用同一素材，仅用体型与染色区分
+    const ENEMY_SPRITE_TINT = {
+      goblin: null,
+      slime: { color: '#ba68c8', alpha: 0.55 },
+      orc: { color: '#5d4037', alpha: 0.42 },
+      demon: { color: '#e53935', alpha: 0.45 },
+      boss: { color: '#b71c1c', alpha: 0.5 }
+    };
+    const enemySprite = { img: new Image(), ready: false, atlases: {} };
+
+    function initEnemySprite(dataUrl) {
+      enemySprite.img.onload = function () {
+        for (const key in ENEMY_SPRITE_TINT) {
+          const tint = ENEMY_SPRITE_TINT[key];
+          const c = document.createElement('canvas');
+          c.width = enemySprite.img.width;
+          c.height = enemySprite.img.height;
+          const g = c.getContext('2d');
+          g.drawImage(enemySprite.img, 0, 0);
+          if (tint) {
+            g.globalCompositeOperation = 'source-atop';
+            g.globalAlpha = tint.alpha;
+            g.fillStyle = tint.color;
+            g.fillRect(0, 0, c.width, c.height);
+          }
+          enemySprite.atlases[key] = c;
+        }
+        enemySprite.ready = true;
+      };
+      enemySprite.img.src = dataUrl;
+    }
+    initEnemySprite('data:image/png;base64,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');
+
+    function easeOutQuad(k) {
+      return 1 - (1 - k) * (1 - k);
+    }
+
+    // 绘制魔物精灵：行走（双腿交替迈步 + 身体起伏 + 摆刀）与攻击（蓄力后仰 → 突刺劈砍 → 收招）
+    function drawEnemySprite(e, isAttacking, atkP) {
+      const atlas = enemySprite.atlases[e.type] || enemySprite.atlases.goblin;
+      const F = SPRITE_FRAME;
+
+      // 行走相位随实际位移推进：被拦截、眩晕或停下拆塔时双腿自然停住
+      const moved = Math.hypot(e.x - (e.lastDrawX ?? e.x), e.y - (e.lastDrawY ?? e.y));
+      e.lastDrawX = e.x;
+      e.lastDrawY = e.y;
+      e.walkPhase = (e.walkPhase || 0) + moved * 0.145;
+      const phase = e.walkPhase;
+
+      // 朝向：攻击时面向目标，否则沿路径行进方向（带迟滞，避免垂直路段抖动）
+      let facing = e.facing || 1;
+      if (isAttacking) {
+        const dx = (e.siegeTargetX ?? e.x) - e.x;
+        if (Math.abs(dx) > 4) facing = dx > 0 ? 1 : -1;
+      } else {
+        const pA = e.path && e.path[e.segIndex];
+        const pB = e.path && e.path[e.segIndex + 1];
+        if (pA && pB && Math.abs(pB.x - pA.x) > 3) facing = pB.x > pA.x ? 1 : -1;
+      }
+      e.facing = facing;
+
+      const size = e.radius * (e.isBoss ? 3.9 : 4.2);
+      const scale = size / F;
+
+      let tilt = 0;
+      let weaponAngle = 0;
+      let headAngle = 0;
+      let bobY = 0;
+      let squashX = 1;
+      let squashY = 1;
+      let legLDx = 0;
+      let legLDy = 0;
+      let legRDx = 0;
+      let legRDy = 0;
+
+      if (isAttacking) {
+        // 攻击三段式
+        if (atkP < 0.3) {
+          const k = easeOutQuad(atkP / 0.3);
+          tilt = -0.16 * k;
+          weaponAngle = -0.55 * k;
+          headAngle = -0.08 * k;
+          bobY = -2 * k;
+          squashY = 1 + 0.05 * k;
+        } else if (atkP < 0.62) {
+          const k = easeOutQuad((atkP - 0.3) / 0.32);
+          tilt = -0.16 + 0.5 * k;
+          weaponAngle = -0.55 + 1.3 * k;
+          headAngle = -0.08 + 0.2 * k;
+          bobY = -2 + 4 * k;
+          squashX = 1 + 0.06 * k;
+          squashY = 1.05 - 0.13 * k;
+        } else {
+          const k = (atkP - 0.62) / 0.38;
+          tilt = 0.34 * (1 - k);
+          weaponAngle = 0.75 * (1 - k);
+          headAngle = 0.12 * (1 - k);
+          bobY = 2 * (1 - k);
+          squashX = 1.06 - 0.06 * k;
+          squashY = 0.92 + 0.08 * k;
+        }
+        // 弓步站位
+        legLDx = -2.2;
+        legRDx = 2.2;
+      } else {
+        // 行走步态：双腿交替前后摆动，摆动中的那只脚抬起
+        const lift = 5.6;
+        legLDx = Math.sin(phase) * 3.4;
+        legLDy = -Math.max(0, Math.cos(phase)) * lift;
+        legRDx = -Math.sin(phase) * 3.4;
+        legRDy = -Math.max(0, -Math.cos(phase)) * lift;
+        tilt = 0.05 + Math.sin(phase) * 0.04;
+        bobY = -Math.abs(Math.cos(phase)) * 2.8 * (scale / 0.48);
+        weaponAngle = Math.sin(phase + 0.8) * 0.12;
+        headAngle = Math.sin(phase + 0.5) * 0.035;
+        squashY = 1 + Math.abs(Math.cos(phase)) * 0.03
+          + Math.sin(performance.now() * 0.0022 + (e.id || 0) * 7) * 0.012;
+      }
+
+      ctx.save();
+      ctx.translate(0, bobY + 6);  // 脚底落在阴影中心
+      ctx.scale(facing, 1);
+      ctx.rotate(tilt);
+      ctx.scale(squashX * scale, squashY * scale);
+      ctx.translate(-SPRITE_ANCHOR.x, -SPRITE_ANCHOR.y);
+
+      const drawPart = function (index, dx, dy) {
+        ctx.drawImage(atlas, index * F, 0, F, F, dx, dy, F, F);
+      };
+
+      // 双腿（位于身体下层，顶部被兽皮裙遮住）
+      drawPart(0, legLDx, legLDy);
+      drawPart(1, legRDx, legRDy);
+      // 颈部补片（头部转动时填补接缝）
+      drawPart(2, 0, 0);
+      // 身体
+      drawPart(3, 0, 0);
+      // 头部绕颈部摆动
+      ctx.save();
+      ctx.translate(SPRITE_HEAD_PIVOT.x, SPRITE_HEAD_PIVOT.y);
+      ctx.rotate(headAngle);
+      ctx.translate(-SPRITE_HEAD_PIVOT.x, -SPRITE_HEAD_PIVOT.y);
+      drawPart(4, 0, 0);
+      ctx.restore();
+      // 武器绕护手挥砍
+      ctx.save();
+      ctx.translate(SPRITE_WEAPON_PIVOT.x, SPRITE_WEAPON_PIVOT.y);
+      ctx.rotate(weaponAngle);
+      ctx.translate(-SPRITE_WEAPON_PIVOT.x, -SPRITE_WEAPON_PIVOT.y);
+      drawPart(5, 0, 0);
+      ctx.restore();
+
+      // 劈砍刀光
+      if (isAttacking && atkP > 0.3 && atkP < 0.78) {
+        const k = (atkP - 0.3) / 0.48;
+        const bladeAngle = -0.59 + weaponAngle;
+        ctx.save();
+        ctx.translate(SPRITE_WEAPON_PIVOT.x, SPRITE_WEAPON_PIVOT.y);
+        ctx.strokeStyle = `rgba(255,255,255,${(0.8 * (1 - k)).toFixed(3)})`;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, bladeAngle - 0.95, bladeAngle);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawEnemy(e) {
+      ctx.save();
+      let lungeX = 0;
+      let lungeY = 0;
+      let atkP = 0;
+      const isAttacking = e.siegeAnimTimer > 0;
+
+      // 拆塔/拆城堡挥砸动作前倾计算
+      if (isAttacking) {
+        atkP = Math.min(1, 1 - e.siegeAnimTimer / (e.siegeAnimDur || 0.36));
+        const progress = Math.sin(atkP * Math.PI);
+        const ang = Math.atan2((e.siegeTargetY || e.y) - e.y, (e.siegeTargetX || e.x) - e.x);
+        lungeX = Math.cos(ang) * 9 * progress;
+        lungeY = Math.sin(ang) * 9 * progress;
+      }
+
+      ctx.translate(e.x + lungeX, e.y + lungeY);
+
+      // 脚底阴影
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, e.radius, e.radius * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 减速/眩晕光环提示
+      if (e.slowTimer > 0) {
+        ctx.strokeStyle = '#4fc3f7';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 2, e.radius + 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 怪物主体：上传素材精灵动画（行走 / 攻击）
+      if (enemySprite.ready) {
+        drawEnemySprite(e, isAttacking, atkP);
+      } else {
+        // 精灵图尚未解码完成时的占位造型
+        ctx.fillStyle = { goblin: '#7cb342', slime: '#ba68c8', orc: '#5d4037', demon: '#e53935', boss: '#b71c1c' }[e.type] || '#7cb342';
+        ctx.beginPath();
+        ctx.arc(0, -e.radius * 0.4, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 实时扣减血条（位于精灵头顶上方）
+      const spriteSize = e.radius * (e.isBoss ? 3.9 : 4.2);
+      drawMiniHealthBar(0, -(spriteSize - 6) - 6, e.hp, e.maxHp || e.hp, e.isBoss ? '#ff5252' : '#76ff03', e.isBoss ? 44 : 26);
+      ctx.restore();
+    }
+
+    function drawRoyalHero(h) {
+      ctx.save();
+      ctx.translate(h.x, h.y);
+
+      // 英雄光环
+      ctx.strokeStyle = h.retreating ? 'rgba(79, 195, 247, 0.6)' : 'rgba(255, 213, 79, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 5, 16, 8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 披风与铠甲
+      ctx.fillStyle = h.role === 'paladin' ? '#1e88e5' : (h.role === 'archmage' ? '#8e24aa' : '#2e7d32');
+      ctx.strokeStyle = '#1b0f0a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -22, 20, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // 头部与王冠
+      ctx.fillStyle = '#ffe0b2';
+      ctx.beginPath();
+      ctx.arc(0, -27, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd54f';
+      ctx.beginPath();
+      ctx.moveTo(-6, -34); ctx.lineTo(-3, -39); ctx.lineTo(0, -35); ctx.lineTo(3, -39); ctx.lineTo(6, -34);
+      ctx.closePath();
+      ctx.fill();
+
+      // 武器挥砍动作
+      const swing = h.attackAnim > 0 ? Math.sin((1 - h.attackAnim / 0.28) * Math.PI) * 1.1 : 0;
+      ctx.save();
+      ctx.translate(11, -14);
+      ctx.rotate(-0.3 + swing);
+      ctx.fillStyle = h.role === 'archmage' ? '#ce93d8' : '#fff59d';
+      ctx.fillRect(-2, -18, 4, 20);
+      ctx.restore();
+
+      drawMiniHealthBar(0, -45, h.hp, h.maxHp, h.retreating ? '#4fc3f7' : '#69f0ae', 32);
+      ctx.restore();
+    }
+
+    function drawReinforcement(r) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+      ctx.fillStyle = '#1976d2';
+      ctx.strokeStyle = '#0d1b2a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-8, -18, 16, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#eceff1';
+      ctx.beginPath();
+      ctx.arc(0, -22, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      drawMiniHealthBar(0, -34, r.hp, r.maxHp, '#80d8ff', 24);
+      ctx.restore();
+    }
+
+    function drawWorker(w) {
+      ctx.save();
+      // 若正在赶往目标，绘制绿色虚线引导路径
+      if (w.target) {
+        ctx.strokeStyle = 'rgba(105, 240, 174, 0.45)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(w.x, w.y);
+        ctx.lineTo(w.target.x, w.target.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.translate(w.x, w.y);
+      ctx.fillStyle = '#ffb300';
+      ctx.strokeStyle = '#3e2723';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-7, -15, 14, 17, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe0b2';
+      ctx.beginPath();
+      ctx.arc(0, -19, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 挥锤动画
+      ctx.save();
+      ctx.translate(8, -12);
+      ctx.rotate(Math.sin(w.hammerPhase) * 0.9);
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(-1.5, -11, 3, 12);
+      ctx.fillStyle = '#cfd8dc';
+      ctx.fillRect(-4, -13, 8, 4);
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function drawProjectilesAndEffects() {
+      for (const p of state.projectiles) {
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#1b0f0a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.splash > 0 ? 5.5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const pt of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = '900 12px "Fredoka", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#1b0f0a';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function drawMiniHealthBar(cx, cy, hp, maxHp, fillColor, width = 28) {
+      const ratio = Math.max(0, Math.min(1, (hp || 0) / (maxHp || 1)));
+      ctx.fillStyle = 'rgba(18, 10, 5, 0.85)';
+      ctx.fillRect(cx - width / 2, cy, width, 4.5);
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(cx - width / 2 + 0.5, cy + 0.5, (width - 1) * ratio, 3.5);
+    }
+
+    // ==================== 11. UI 同步与弹窗渲染 ====================
+    function syncBattleHUD() {
+      document.getElementById('hud-lives').textContent = state.lives;
+      document.getElementById('hud-gold').textContent = state.gold;
+      document.getElementById('hud-wave').textContent = saveData.selectedMode === 'endless'
+        ? `${state.wave}/∞`
+        : `${state.wave}/${state.maxWaves}`;
+
+      const nextBtn = document.getElementById('btn-next-wave');
+      const nextLbl = document.getElementById('next-wave-label');
+      if (state.waveActive) {
+        nextLbl.textContent = `余${state.enemies.length + state.waveQueue.length}`;
+        nextBtn.classList.remove('wave-ready-glow');
+      } else {
+        nextLbl.textContent = '出兵';
+        nextBtn.classList.add('wave-ready-glow');
+      }
+
+      const upgCost = 80 + (state.workerLevel - 1) * 55;
+      const wBtn = document.getElementById('btn-worker-upg');
+      if (wBtn) {
+        wBtn.textContent = state.workerLevel >= 3 ? `🔨 工匠Max (3名)` : `🔨 工匠Lv.${state.workerLevel} (${upgCost}g)`;
+      }
+
+      // 技能冷却同步（就绪时保持原始名字：援军 / 火雨）
+      document.getElementById('cd-reinforce').textContent = state.cdReinforce > 0 ? `${Math.ceil(state.cdReinforce)}s` : '援军';
+      document.getElementById('cd-meteor').textContent = state.cdMeteor > 0 ? `${Math.ceil(state.cdMeteor)}s` : '火雨';
+      document.getElementById('cd-hero-ult').textContent = state.cdHeroUlt > 0 ? `神罚 ${Math.ceil(state.cdHeroUlt)}s` : '英雄神罚';
+
+      // 英雄左下状态卡
+      const h = state.hero;
+      if (h) {
+        const nameEl = document.getElementById('hero-hud-name');
+        const statusEl = document.getElementById('hero-hud-status');
+        const hpBar = document.getElementById('hero-hp-bar');
+        const xpBar = document.getElementById('hero-xp-bar');
+        document.getElementById('hero-hud-icon').textContent = h.icon;
+        xpBar.style.width = `${Math.min(100, (h.xp / h.maxXp) * 100)}%`;
+
+        if (h.deadTimer > 0) {
+          nameEl.textContent = `${h.name} (阵亡)`;
+          statusEl.textContent = `⏳ ${Math.ceil(h.deadTimer)}秒后复活`;
+          statusEl.className = 'text-[9px] text-rose-300 font-bold mt-0.5 truncate';
+          hpBar.style.width = '0%';
+        } else if (h.retreating) {
+          const atCastleRest = Math.hypot(h.x - 355, h.y - 775) <= 24;
+          nameEl.textContent = `${h.name} Lv.${h.level}`;
+          statusEl.textContent = atCastleRest ? '🏰 城堡内休整回血中...' : '🏃 残血撤回城堡中...';
+          statusEl.className = 'text-[9px] text-sky-300 font-bold mt-0.5 truncate';
+          hpBar.style.width = `${Math.max(0, Math.min(100, (h.hp / h.maxHp) * 100))}%`;
+        } else {
+          nameEl.textContent = `${h.name} Lv.${h.level}`;
+          statusEl.textContent = state.enemies.length > 0 ? '⚔️ 前线交战巡逻中' : '🛡️ 驻守防线警戒中';
+          statusEl.className = 'text-[9px] text-[#a5d6a7] font-bold mt-0.5 truncate';
+          hpBar.style.width = `${Math.max(0, Math.min(100, (h.hp / h.maxHp) * 100))}%`;
+        }
+      }
+
+      if (state.selectedTowerId) {
+        refreshTowerInspector();
+      }
+    }
+
+    function syncLobbyUI() {
+      document.getElementById('lobby-wins').textContent = saveData.wins;
+      document.getElementById('lobby-best-wave').textContent = saveData.bestWave;
+      document.getElementById('lobby-gems').textContent = saveData.gems;
+
+      const rankBadge = document.getElementById('lobby-rank-badge');
+      if (saveData.wins >= 10) rankBadge.textContent = '传奇大元帅';
+      else if (saveData.wins >= 4) rankBadge.textContent = '王国守护者';
+      else rankBadge.textContent = '见习领主';
+
+      const heroMeta = {
+        paladin: { icon: '🛡️', label: '圣骑士 • 近战拦阻' },
+        archmage: { icon: '🔮', label: '大魔导 • 奥术群伤' },
+        ranger: { icon: '🏹', label: '游侠 • 狙击暴击' }
+      }[saveData.selectedHero] || { icon: '🛡️', label: '圣骑士 • 近战拦阻' };
+      document.getElementById('lobby-avatar').textContent = heroMeta.icon;
+      document.getElementById('lobby-hero-role').textContent = heroMeta.label;
+
+      document.querySelectorAll('.hero-pick-btn').forEach(btn => {
+        const active = btn.dataset.hero === saveData.selectedHero;
+        btn.classList.toggle('border-[#ffd54f]', active);
+        btn.classList.toggle('border-[#5d4037]', !active);
+      });
+
+      const mapCfg = getMapConfig();
+      document.getElementById('lobby-map-icon').textContent = mapCfg.icon;
+      document.getElementById('lobby-map-name').textContent = mapCfg.name;
+      document.getElementById('lobby-map-desc').textContent = mapCfg.desc;
+      const modeNames = { standard: '标准战役', hardcore: '残局试炼', endless: '无尽深渊' };
+      document.getElementById('lobby-mode-tag').textContent = modeNames[saveData.selectedMode] || '标准战役';
+    }
+
+    function enterBattle() {
+      state.screen = 'battle';
+      document.getElementById('lobby-screen').classList.add('hidden');
+      document.getElementById('battle-hud').classList.remove('hidden');
+      document.getElementById('hero-hud-card').classList.remove('hidden');
+      document.getElementById('skill-hud-group').classList.remove('hidden');
+      document.getElementById('bottom-deck').classList.remove('hidden');
+      initGame();
+      startTutorialIfNeeded();
+    }
+
+    function returnToLobby() {
+      state.screen = 'lobby';
+      state.paused = true;
+      document.querySelectorAll('#map-modal, #tech-modal, #rank-modal, #quests-modal, #guide-modal, #settings-modal, #result-modal, #boon-modal').forEach(m => m.classList.add('hidden'));
+      document.getElementById('battle-hud').classList.add('hidden');
+      document.getElementById('hero-hud-card').classList.add('hidden');
+      document.getElementById('skill-hud-group').classList.add('hidden');
+      document.getElementById('bottom-deck').classList.add('hidden');
+      closeTowerInspector();
+      document.getElementById('lobby-screen').classList.remove('hidden');
+      syncLobbyUI();
+    }
+
+    function endGame(victory) {
+      state.paused = true;
+      const gemsEarned = victory ? 35 + state.wave * 2 : Math.max(8, state.wave * 2);
+      saveData.gems += gemsEarned;
+      if (victory) saveData.wins += 1;
+      if (state.wave > saveData.bestWave) saveData.bestWave = state.wave;
+
+      if (saveData.selectedMode === 'endless') {
+        const heroIcons = { paladin: '🛡️', archmage: '🔮', ranger: '🏹' };
+        saveData.leaderboard.push({
+          name: '皇家守护者 (我)',
+          hero: heroIcons[saveData.selectedHero] || '🛡️',
+          wave: state.wave,
+          score: state.wave * 650 + state.killsThisGame * 15
+        });
+        saveData.leaderboard.sort((a, b) => b.wave - a.wave || b.score - a.score);
+        saveData.leaderboard = saveData.leaderboard.slice(0, 8);
+      }
+      persistSave();
+
+      if (victory) SoundFX.win();
+      else SoundFX.lose();
+
+      document.getElementById('result-emoji').textContent = victory ? '👑' : '💔';
+      document.getElementById('result-title').textContent = victory ? '王国大捷！' : '防线失守';
+      document.getElementById('result-subtitle').textContent = victory ? '皇家城堡在你的指挥下屹立不倒！' : '魔物攻破了城门，整顿军械卷土重来！';
+      document.getElementById('result-stats').innerHTML = `
+        <div>抵达波次：<b class="text-[#ffd54f]">第 ${state.wave} 波</b></div>
+        <div>累计击杀魔物：<b class="text-[#a5d6a7]">${state.killsThisGame} 只</b></div>
+        <div>抢修建筑次数：<b class="text-[#80d8ff]">${state.repairsThisGame} 次</b></div>
+        <div>战利品宝石：<b class="text-[#80d8ff]">+${gemsEarned} 💎</b></div>
+      `;
+      document.getElementById('result-modal').classList.remove('hidden');
+    }
+
+    function updateCardSelectionUI() {
+      document.querySelectorAll('.tower-card').forEach(btn => {
+        btn.classList.toggle('card-selected', btn.dataset.tower === state.selectedCard);
+      });
+    }
+
+    // 轻量化新手引导
+    function startTutorialIfNeeded() {
+      if (saveData.tutorialDone) return;
+      state.tutorialStep = 1;
+      const toast = document.getElementById('tutorial-toast');
+      document.getElementById('tutorial-text').textContent = '第1步：点击底部【箭塔/炮塔】，再点击草地上的【+】地基建造防线！';
+      toast.classList.remove('hidden');
+    }
+
+    function advanceTutorial(step) {
+      const toast = document.getElementById('tutorial-toast');
+      const txt = document.getElementById('tutorial-text');
+      if (step === 2) {
+        state.tutorialStep = 2;
+        txt.textContent = '第2步：点击右上角【⚡ 出兵】召唤魔物；若塔被打成冒烟残骸，点击残骸可派工匠抢修！';
+      } else {
+        state.tutorialStep = 0;
+        saveData.tutorialDone = true;
+        persistSave();
+        toast.classList.add('hidden');
+      }
+    }
+
+    // ==================== 12. 模态框内容渲染与事件绑定 ====================
+    function renderMapModal() {
+      const list = document.getElementById('map-list');
+      list.innerHTML = '';
+      Object.values(MAPS).forEach(m => {
+        const selected = saveData.selectedMap === m.id;
+        const card = document.createElement('button');
+        card.className = `cartoon-btn w-full rounded-2xl p-3 text-left flex items-center justify-between border-2 ${selected ? 'bg-[#2e4c23] border-[#ffd54f]' : 'bg-[#26160c] border-[#5d4037]'}`;
+        card.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-[#1b2e17] border border-[#aed581] flex items-center justify-center text-2xl">${m.icon}</div>
+            <div>
+              <div class="text-white font-black text-sm">${m.name}</div>
+              <div class="text-[#c5e1a5] text-[11px] font-bold">${m.desc}</div>
+            </div>
+          </div>
+          <span class="text-xs font-black px-2 py-1 rounded-lg ${selected ? 'bg-[#ffd54f] text-[#26160c]' : 'bg-white/10 text-white'}">
+            ${selected ? '已选' : '选择'}
+          </span>
+        `;
+        card.addEventListener('click', () => {
+          saveData.selectedMap = m.id;
+          persistSave();
+          syncLobbyUI();
+          renderMapModal();
+        });
+        list.appendChild(card);
+      });
+
+      document.querySelectorAll('.mode-select-btn').forEach(btn => {
+        const active = btn.dataset.mode === saveData.selectedMode;
+        btn.classList.toggle('border-[#ffd54f]', active);
+        btn.classList.toggle('bg-[#2e7d32]', active);
+        btn.classList.toggle('border-[#5d4037]', !active);
+      });
+    }
+
+    function renderTechModal() {
+      document.getElementById('tech-gems-display').textContent = saveData.gems;
+      const list = document.getElementById('tech-list');
+      list.innerHTML = '';
+      const items = [
+        { key: 'goldStart', icon: '🪙', name: '皇家金库', desc: '每局初始金币 +25g/级', max: 5, baseCost: 30 },
+        { key: 'towerDmg', icon: '⚔️', name: '精钢锻造', desc: '全防御塔基础攻击力 +10%/级', max: 5, baseCost: 40 },
+        { key: 'repairSpeed', icon: '🔨', name: '神匠工艺', desc: '工匠抢修建筑速度 +25%/级', max: 5, baseCost: 35 },
+        { key: 'castleArmor', icon: '🏰', name: '城防加固', desc: '城堡生命 +2 且全建筑耐久 +8%/级', max: 5, baseCost: 35 }
+      ];
+
+      items.forEach(it => {
+        const lv = saveData.tech[it.key] || 0;
+        const cost = it.baseCost + lv * 20;
+        const row = document.createElement('div');
+        row.className = 'bg-[#26160c] border border-[#6d4c41] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-xl bg-[#3e2723] flex items-center justify-center text-xl">${it.icon}</div>
+            <div>
+              <div class="text-white font-black text-xs">${it.name} <span class="text-[#ffd54f]">Lv.${lv}/${it.max}</span></div>
+              <div class="text-[#ffe0b2] text-[10px]">${it.desc}</div>
+            </div>
+          </div>
+          <button class="cartoon-btn px-2.5 py-1.5 rounded-xl font-black text-[11px] ${lv >= it.max ? 'bg-gray-600 text-gray-300' : 'bg-[#0288d1] text-white border border-[#80d8ff]'}">
+            ${lv >= it.max ? '已满级' : `💎 ${cost}`}
+          </button>
+        `;
+        const btn = row.querySelector('button');
+        btn.addEventListener('click', () => {
+          if (lv >= it.max) return;
+          if (saveData.gems < cost) {
+            btn.textContent = '宝石不足';
+            setTimeout(() => renderTechModal(), 700);
+            return;
+          }
+          saveData.gems -= cost;
+          saveData.tech[it.key] = lv + 1;
+          persistSave();
+          SoundFX.build();
+          syncLobbyUI();
+          renderTechModal();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    function renderRankModal() {
+      const list = document.getElementById('rank-list');
+      list.innerHTML = '';
+      saveData.leaderboard.forEach((row, idx) => {
+        const item = document.createElement('div');
+        item.className = 'bg-[#26160c] border border-[#6d4c41] rounded-xl px-3 py-2 flex items-center justify-between text-xs';
+        item.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-[#ffb300] text-[#26160c] font-black flex items-center justify-center text-[11px]">${idx + 1}</span>
+            <span class="text-base">${row.hero}</span>
+            <span class="text-white font-black">${row.name}</span>
+          </div>
+          <div class="text-right">
+            <div class="text-[#ffd54f] font-black">第 ${row.wave} 波</div>
+            <div class="text-[#bcaaa4] text-[10px]">${row.score} 分</div>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function renderQuestsModal() {
+      const list = document.getElementById('quests-list');
+      list.innerHTML = '';
+      const qDefs = [
+        { id: 'q_kill_30', name: '魔物清道夫', desc: '累计击败 30 只魔物', cur: saveData.quests.kills, target: 30, reward: 40 },
+        { id: 'q_repair_5', name: '皇家金牌工匠', desc: '累计抢修 5 座受损建筑', cur: saveData.quests.repairs, target: 5, reward: 50 },
+        { id: 'q_build_15', name: '钢铁防线设计师', desc: '累计建造 15 座防御塔', cur: saveData.quests.builds, target: 15, reward: 45 }
+      ];
+
+      qDefs.forEach(q => {
+        const claimed = !!saveData.quests.claimed[q.id];
+        const done = q.cur >= q.target;
+        const row = document.createElement('div');
+        row.className = 'bg-[#26160c] border border-[#6d4c41] rounded-2xl p-2.5 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div>
+            <div class="text-white font-black text-xs">${q.name} (${Math.min(q.cur, q.target)}/${q.target})</div>
+            <div class="text-[#ffe0b2] text-[10px]">${q.desc}</div>
+          </div>
+          <button class="cartoon-btn px-2.5 py-1.5 rounded-xl font-black text-[11px] ${claimed ? 'bg-gray-600 text-gray-300' : (done ? 'bg-[#2e7d32] text-[#ffd54f] border border-[#ffd54f]' : 'bg-[#3e2723] text-[#bcaaa4]')}">
+            ${claimed ? '已领取' : (done ? `领取 💎${q.reward}` : '进行中')}
+          </button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          if (!done || claimed) return;
+          saveData.quests.claimed[q.id] = true;
+          saveData.gems += q.reward;
+          persistSave();
+          SoundFX.coin();
+          syncLobbyUI();
+          renderQuestsModal();
+        });
+        list.appendChild(row);
+      });
+    }
+
+    // ==================== 13. 画布与界面点击交互绑定 ====================
+    function toVirtualCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((clientX - rect.left) / rect.width) * W,
+        y: ((clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.screen !== 'battle') return;
+      const { x, y } = toVirtualCoords(e.clientX, e.clientY);
+
+      // 1. 主动技能落点释放（援军 / 火雨）
+      if (state.activeSkill === 'reinforce') {
+        state.activeSkill = null;
+        state.cdReinforce = 28;
+        SoundFX.skill();
+        spawnParticles(x, y, '#42a5f5', 18);
+        addFloatingText(x, y - 24, '🛡️ 皇家援军空降!', '#80d8ff');
+        for (let k = 0; k < 2; k++) {
+          state.reinforcements.push({
+            x: x + (k === 0 ? -14 : 14),
+            y: y + 4,
+            hp: 165,
+            maxHp: 165,
+            life: 10.5,
+            cooldown: 0.4,
+            attackAnim: 0
+          });
+        }
+        return;
+      }
+
+      if (state.activeSkill === 'meteor') {
+        state.activeSkill = null;
+        state.cdMeteor = 24;
+        SoundFX.cannon();
+        spawnParticles(x, y, '#ff5722', 30);
+        addFloatingText(x, y - 28, '☄️ 陨石火雨轰炸!', '#ffab40');
+        for (const en of [...state.enemies]) {
+          if (Math.hypot(en.x - x, en.y - y) <= 95) {
+            hitEnemy(en, 145, true, 'magic', null);
+          }
+        }
+        return;
+      }
+
+      // 2. 点击防御塔地基或已建防御塔
+      const clickedTower = state.towers.find(t => Math.hypot(t.x - x, t.y - y) <= 30);
+      if (clickedTower) {
+        if (!clickedTower.built) {
+          if (state.selectedCard) {
+            placeTower(clickedTower, state.selectedCard);
+          } else {
+            addFloatingText(clickedTower.x, clickedTower.y - 20, '请先点选底部兵种卡牌', '#ffd54f');
+          }
+        } else {
+          state.selectedCard = null;
+          updateCardSelectionUI();
+          openTowerInspector(clickedTower);
+        }
+        return;
+      }
+
+      // 3. 点击冒烟残骸城墙派工抢修
+      const clickedWall = state.walls.find(w => (w.ruined || w.hp < w.maxHp) && Math.abs(w.x - x) < 38 && Math.abs(w.y - y) < 22);
+      if (clickedWall) {
+        if (state.gold >= 15) {
+          state.gold -= 15;
+          const freeWorker = state.workers.find(wk => !wk.target) || state.workers[0];
+          if (freeWorker) freeWorker.target = clickedWall;
+          SoundFX.hammer();
+          addFloatingText(clickedWall.x, clickedWall.y - 20, '🔨 已派工匠抢修 (-15g)', '#69f0ae');
+        } else {
+          addFloatingText(clickedWall.x, clickedWall.y - 20, '金币不足 (需15g)', '#ff8a80');
+        }
+        return;
+      }
+
+      // 4. 点击空白处取消选中
+      closeTowerInspector();
+      if (state.selectedCard) {
+        state.selectedCard = null;
+        updateCardSelectionUI();
+      }
+    });
+
+    // 底部四张防御塔卡牌点击
+    document.querySelectorAll('.tower-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const type = btn.dataset.tower;
+        state.activeSkill = null;
+        closeTowerInspector();
+        state.selectedCard = state.selectedCard === type ? null : type;
+        updateCardSelectionUI();
+        if (state.selectedCard) {
+          document.getElementById('status-hint').textContent = `点击草地上的【+】地基建造 ${TOWER_TYPES[type].name}`;
+        }
+      });
+    });
+
+    // 防御塔浮窗按钮事件
+    document.getElementById('btn-insp-close').addEventListener('click', closeTowerInspector);
+    document.getElementById('btn-insp-target').addEventListener('click', () => {
+      const t = state.towers.find(x => x.id === state.selectedTowerId);
+      if (!t) return;
+      const order = ['first', 'strong', 'siege'];
+      t.targetMode = order[(order.indexOf(t.targetMode) + 1) % order.length];
+      refreshTowerInspector();
+    });
+
+    document.getElementById('btn-insp-upgrade').addEventListener('click', () => {
+      const t = state.towers.find(x => x.id === state.selectedTowerId);
+      if (!t || t.level >= 3) return;
+      const cost = t.level === 1 ? 60 : 95;
+      if (state.gold < cost) {
+        addFloatingText(t.x, t.y - 24, '金币不足!', '#ff8a80');
+        return;
+      }
+      state.gold -= cost;
+      t.level += 1;
+      t.investedGold += cost;
+      t.maxHp = Math.round(t.maxHp * 1.25);
+      t.hp = t.maxHp;
+      t.ruined = false;
+      SoundFX.build();
+      spawnParticles(t.x, t.y - 10, '#ffd54f', 12);
+      addFloatingText(t.x, t.y - 28, `⬆️ 升至 Lv.${t.level}!`, '#ffd54f');
+      refreshTowerInspector();
+    });
+
+    ['A', 'B'].forEach(branch => {
+      document.getElementById(branch === 'A' ? 'btn-spec-a' : 'btn-spec-b').addEventListener('click', () => {
+        const t = state.towers.find(x => x.id === state.selectedTowerId);
+        if (!t || t.level < 3 || t.spec) return;
+        if (state.gold < 150) {
+          addFloatingText(t.x, t.y - 24, '金币不足 (需150g)!', '#ff8a80');
+          return;
+        }
+        state.gold -= 150;
+        t.spec = branch;
+        t.investedGold += 150;
+        t.maxHp = Math.round(t.maxHp * 1.3);
+        t.hp = t.maxHp;
+        t.ruined = false;
+        SoundFX.win();
+        spawnParticles(t.x, t.y - 14, '#e040fb', 18);
+        addFloatingText(t.x, t.y - 30, '🌟 终极转职完成!', '#ffd54f');
+        refreshTowerInspector();
+      });
+    });
+
+    document.getElementById('btn-insp-repair').addEventListener('click', () => {
+      const t = state.towers.find(x => x.id === state.selectedTowerId);
+      if (!t) return;
+      if (!t.ruined && t.hp >= t.maxHp) {
+        addFloatingText(t.x, t.y - 20, '当前耐久已满', '#a5d6a7');
+        return;
+      }
+      if (state.gold < 15) {
+        addFloatingText(t.x, t.y - 20, '金币不足 (需15g)', '#ff8a80');
+        return;
+      }
+      state.gold -= 15;
+      const freeWorker = state.workers.find(wk => !wk.target) || state.workers[0];
+      if (freeWorker) freeWorker.target = t;
+      SoundFX.hammer();
+      addFloatingText(t.x, t.y - 24, '🔨 已指派工匠抢修 (-15g)', '#69f0ae');
+    });
+
+    document.getElementById('btn-insp-sell').addEventListener('click', () => {
+      const t = state.towers.find(x => x.id === state.selectedTowerId);
+      if (!t || !t.built) return;
+      const refund = Math.round(t.investedGold * 0.7);
+      state.gold += refund;
+      t.built = false;
+      t.type = null;
+      t.level = 1;
+      t.spec = null;
+      t.ruined = false;
+      SoundFX.coin();
+      addFloatingText(t.x, t.y - 20, `拆除回收 +${refund}g`, '#ffd54f');
+      closeTowerInspector();
+    });
+
+    // 主动技能按钮（援军 / 火雨 / 英雄神罚）
+    document.getElementById('btn-skill-reinforce').addEventListener('click', () => {
+      if (state.cdReinforce > 0) {
+        addFloatingText(450, 760, `援军冷却中：还需 ${Math.ceil(state.cdReinforce)} 秒`, '#ff8a80');
+        return;
+      }
+      state.selectedCard = null;
+      updateCardSelectionUI();
+      closeTowerInspector();
+      state.activeSkill = 'reinforce';
+      document.getElementById('status-hint').textContent = '🛡️ 点击战场任意路口空降两名铁甲骑士（驻守 10 秒）';
+    });
+
+    document.getElementById('btn-skill-meteor').addEventListener('click', () => {
+      if (state.cdMeteor > 0) {
+        addFloatingText(450, 820, `火雨冷却中：还需 ${Math.ceil(state.cdMeteor)} 秒`, '#ff8a80');
+        return;
+      }
+      state.selectedCard = null;
+      updateCardSelectionUI();
+      closeTowerInspector();
+      state.activeSkill = 'meteor';
+      document.getElementById('status-hint').textContent = '☄️ 点击战场任意魔物群降下陨石火雨！';
+    });
+
+    document.getElementById('btn-hero-ult').addEventListener('click', castHeroUltimate);
+
+    // 顶部 HUD 控制按钮
+    document.getElementById('btn-next-wave').addEventListener('click', () => {
+      if (!state.waveActive) {
+        startWaveNow(true);
+        if (state.tutorialStep === 2) advanceTutorial(3);
+      }
+    });
+
+    document.getElementById('btn-speed').addEventListener('click', () => {
+      state.speed = state.speed === 1 ? 2 : 1;
+      document.getElementById('btn-speed').textContent = `${state.speed}x`;
+    });
+
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      state.paused = !state.paused;
+      document.getElementById('btn-pause').textContent = state.paused ? '▶️' : '⏸️';
+    });
+
+    document.getElementById('btn-back-home').addEventListener('click', returnToLobby);
+
+    document.getElementById('btn-worker-upg').addEventListener('click', () => {
+      if (state.workerLevel >= 3) {
+        addFloatingText(315, 730, '工匠营地已满级 (3名工匠)', '#ffd54f');
+        return;
+      }
+      const cost = 80 + (state.workerLevel - 1) * 55;
+      if (state.gold < cost) {
+        addFloatingText(315, 730, `金币不足 (需${cost}g)`, '#ff8a80');
+        return;
+      }
+      state.gold -= cost;
+      state.workerLevel += 1;
+      spawnWorker();
+      SoundFX.build();
+      addFloatingText(315, 730, `🔨 招募新工匠! 当前 ${state.workers.length} 名`, '#69f0ae');
+      syncBattleHUD();
+    });
+
+    document.getElementById('btn-repair-all').addEventListener('click', () => {
+      const damaged = [
+        ...state.towers.filter(t => t.built && (t.ruined || t.hp < t.maxHp)),
+        ...state.walls.filter(w => w.ruined || w.hp < w.maxHp)
+      ];
+      if (damaged.length === 0) {
+        addFloatingText(270, 480, '当前所有建筑均完好无损', '#a5d6a7');
+        return;
+      }
+      if (state.gold < 45) {
+        addFloatingText(270, 480, '金币不足 (全体抢修需 45g)', '#ff8a80');
+        return;
+      }
+      state.gold -= 45;
+      SoundFX.hammer();
+      damaged.forEach((b, idx) => {
+        const wk = state.workers[idx % state.workers.length];
+        if (wk) wk.target = b;
+        b.hp = Math.min(b.maxHp, b.hp + b.maxHp * 0.45);
+        if (b.hp >= b.maxHp) b.ruined = false;
+      });
+      addFloatingText(270, 480, '🛠️ 全军工匠出动抢修!', '#69f0ae');
+    });
+
+    // 大厅与全局弹窗事件绑定
+    document.querySelectorAll('.hero-pick-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        saveData.selectedHero = btn.dataset.hero;
+        persistSave();
+        syncLobbyUI();
+      });
+    });
+
+    document.getElementById('btn-start-battle').addEventListener('click', enterBattle);
+    document.getElementById('btn-quick-map').addEventListener('click', () => {
+      renderMapModal();
+      document.getElementById('map-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-open-maps').addEventListener('click', () => {
+      renderMapModal();
+      document.getElementById('map-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-open-tech').addEventListener('click', () => {
+      renderTechModal();
+      document.getElementById('tech-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-open-rank').addEventListener('click', () => {
+      renderRankModal();
+      document.getElementById('rank-modal').classList.remove('hidden');
+    });
+
+    document.querySelectorAll('.mode-select-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        saveData.selectedMode = btn.dataset.mode;
+        persistSave();
+        syncLobbyUI();
+        renderMapModal();
+      });
+    });
+
+    document.getElementById('btn-lobby-guide').addEventListener('click', () => document.getElementById('guide-modal').classList.remove('hidden'));
+    document.getElementById('btn-hud-guide').addEventListener('click', () => document.getElementById('guide-modal').classList.remove('hidden'));
+    document.getElementById('btn-hud-quests').addEventListener('click', () => {
+      renderQuestsModal();
+      document.getElementById('quests-modal').classList.remove('hidden');
+    });
+
+    const openSettings = () => {
+      document.getElementById('sfx-status-text').textContent = saveData.sfx ? '已开启' : '已静音';
+      document.getElementById('settings-modal').classList.remove('hidden');
+    };
+    document.getElementById('btn-lobby-settings').addEventListener('click', openSettings);
+    document.getElementById('btn-hud-settings').addEventListener('click', openSettings);
+
+    document.getElementById('btn-toggle-sfx').addEventListener('click', () => {
+      saveData.sfx = !saveData.sfx;
+      persistSave();
+      document.getElementById('sfx-status-text').textContent = saveData.sfx ? '已开启' : '已静音';
+    });
+
+    document.getElementById('btn-replay-tutorial').addEventListener('click', () => {
+      saveData.tutorialDone = false;
+      persistSave();
+      document.getElementById('settings-modal').classList.add('hidden');
+      if (state.screen === 'battle') startTutorialIfNeeded();
+    });
+
+    document.getElementById('btn-restart-battle').addEventListener('click', () => {
+      document.getElementById('settings-modal').classList.add('hidden');
+      if (state.screen === 'battle') initGame();
+    });
+
+    document.getElementById('btn-return-lobby').addEventListener('click', returnToLobby);
+    document.getElementById('btn-result-retry').addEventListener('click', () => {
+      document.getElementById('result-modal').classList.add('hidden');
+      initGame();
+    });
+    document.getElementById('btn-result-lobby').addEventListener('click', returnToLobby);
+    document.getElementById('btn-tutorial-skip').addEventListener('click', () => advanceTutorial(99));
+
+    document.querySelectorAll('.close-modal-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.closest('.modal-backdrop').classList.add('hidden');
+      });
+    });
+
+    // ==================== 14. 自适应画布分辨率与主循环 ====================
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    let lastTime = 0;
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const rawDt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+
+      const stepDt = rawDt * (state.speed || 1);
+      update(stepDt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = function () {
+      resizeCanvas();
+      syncLobbyUI();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
