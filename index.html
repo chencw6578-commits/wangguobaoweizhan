@@ -2092,37 +2092,101 @@
       }
     }
 
+    // 树木素材：低多边形松树（三层树冠 + 树干，左亮右暗），离屏绘制一次后复用
+    let treeSprite = null;
+    function getTreeSprite() {
+      if (treeSprite) return treeSprite;
+      const c = document.createElement('canvas');
+      c.width = 200;
+      c.height = 300;
+      const g = c.getContext('2d');
+      const CX = 100;
+
+      // 树冠层轮廓：尖端在 (CX, topY)，两侧外扩，底边三个圆弧波浪
+      const tierPath = (topY, halfW, edgeY, dip) => {
+        g.beginPath();
+        g.moveTo(CX, topY);
+        g.quadraticCurveTo(CX - halfW * 0.82, topY + (edgeY - topY) * 0.32, CX - halfW, edgeY);
+        const seg = (halfW * 2) / 3;
+        for (let i = 0; i < 3; i++) {
+          const x0 = CX - halfW + seg * i;
+          const x1 = x0 + seg;
+          g.quadraticCurveTo((x0 + x1) / 2, edgeY + dip * 2, x1, edgeY);
+        }
+        g.quadraticCurveTo(CX + halfW * 0.82, topY + (edgeY - topY) * 0.32, CX, topY);
+        g.closePath();
+      };
+
+      const drawTier = (topY, halfW, edgeY, dip, shadeFromY) => {
+        tierPath(topY, halfW, edgeY, dip);
+        const lit = g.createLinearGradient(CX - halfW, topY, CX + halfW * 0.2, edgeY + dip);
+        lit.addColorStop(0, '#74cb5a');
+        lit.addColorStop(1, '#4faa42');
+        g.fillStyle = lit;
+        g.fill();
+
+        g.save();
+        g.clip();
+        // 背光面（右半）
+        g.fillStyle = '#2b7d34';
+        g.beginPath();
+        g.moveTo(CX, topY);
+        g.lineTo(CX + halfW * 0.2, edgeY + dip * 2);
+        g.lineTo(CX + halfW * 1.3, edgeY + dip * 2);
+        g.lineTo(CX + halfW * 1.3, topY);
+        g.closePath();
+        g.fill();
+        // 上层树冠投下的阴影
+        if (shadeFromY !== null) {
+          const grad = g.createLinearGradient(0, shadeFromY, 0, shadeFromY + 30);
+          grad.addColorStop(0, 'rgba(8,36,16,0.6)');
+          grad.addColorStop(1, 'rgba(8,36,16,0)');
+          g.fillStyle = grad;
+          g.fillRect(CX - halfW * 1.3, shadeFromY, halfW * 2.6, 30);
+        }
+        g.restore();
+      };
+
+      // 树干
+      g.fillStyle = '#a5653a';
+      g.beginPath();
+      g.roundRect(CX - 20, 244, 40, 46, [6, 6, 12, 12]);
+      g.fill();
+      g.fillStyle = '#6f3d22';
+      g.beginPath();
+      g.roundRect(CX + 3, 244, 17, 46, [0, 6, 12, 0]);
+      g.fill();
+
+      // 自下而上叠放三层树冠
+      drawTier(154, 88, 260, 20, 198);
+      drawTier(92, 72, 198, 17, 126);
+      drawTier(8, 55, 126, 14, null);
+
+      treeSprite = c;
+      return c;
+    }
+
     function drawEnvironmentProps(mapCfg) {
       // 松树群
       const trees = [
         { x: 42, y: 175 }, { x: 498, y: 185 }, { x: 48, y: 420 },
         { x: 495, y: 435 }, { x: 52, y: 745 }, { x: 490, y: 740 }
       ];
+      const treeImg = getTreeSprite();
+      const TREE_SCALE = 0.24; // 素材内树根底部在 y=290
       for (const tr of trees) {
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         ctx.beginPath();
-        ctx.ellipse(tr.x, tr.y + 14, 18, 7, 0, 0, Math.PI * 2);
+        ctx.ellipse(tr.x, tr.y + 14, 20, 7, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#5d4037';
-        ctx.fillRect(tr.x - 4, tr.y, 8, 14);
-
-        const leafColors = mapCfg.id === 'glacier' ? ['#b3e5fc', '#81d4fa'] : ['#2e7d32', '#43a047'];
-        ctx.fillStyle = leafColors[0];
-        ctx.beginPath();
-        ctx.moveTo(tr.x, tr.y - 28);
-        ctx.lineTo(tr.x - 18, tr.y + 4);
-        ctx.lineTo(tr.x + 18, tr.y + 4);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = leafColors[1];
-        ctx.beginPath();
-        ctx.moveTo(tr.x, tr.y - 40);
-        ctx.lineTo(tr.x - 14, tr.y - 12);
-        ctx.lineTo(tr.x + 14, tr.y - 12);
-        ctx.closePath();
-        ctx.fill();
+        ctx.drawImage(
+          treeImg,
+          tr.x - 100 * TREE_SCALE,
+          tr.y + 14 - 290 * TREE_SCALE,
+          200 * TREE_SCALE,
+          300 * TREE_SCALE
+        );
       }
 
       // 灰色巨石簇
